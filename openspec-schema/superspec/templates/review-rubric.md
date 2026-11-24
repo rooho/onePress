@@ -61,6 +61,30 @@
 
 > 完整 62 条以评审子代理逐条比对为准；该摘要只用于快速自查。
 
+## 4A. Track A：架构与不变式（五维）
+
+Track A 与 Track B 并行；阻断判据仍只有 `P0 = 0 且 P1 = 0`，五个维度只用于组织 finding。
+
+| # | 维度 | 判据 |
+|---|---|---|
+| 1 | 不变式可验证性 | 每条 INV 可被脚本或唯一命令复算 |
+| 2 | 契约一致性 | `design.md` / `specs/**` / `tasks.md` / `plan.md` 的字段、枚举与路径一致 |
+| 3 | 边界与失败模式 | 缺失、非法、并发与回滚路径均有定义 |
+| 4 | 可回滚性 | 变更可被 git 还原且不破坏项目级资产 |
+| 5 | 验证可复算性 | 每条验收都有唯一命令与预期信号 |
+
+### P0/P1 五元组（强制）
+
+```text
+| id | severity | artifact_line_anchor | concrete_counterexample | falsification_check |
+```
+
+- `artifact_line_anchor` MUST 指向 `design.md:line`、`specs/**` 章节或 `tasks.md` 条目。
+- `concrete_counterexample` MUST 是可复现的输入或场景，不接受主观评价。
+- `falsification_check` MUST 给出能推翻该 finding 的最小验证。
+- 缺任一字段或仅属措辞偏好 MUST 降级为 P2，不参与阻断计数。
+- 零缺陷时输出 `NO_FINDING` 并首轮通过；禁止问题数量配额与正向引导。
+
 ## 5. L1 断言清单
 
 | # | 断言 | 判据 |

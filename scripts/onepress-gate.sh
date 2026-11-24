@@ -187,42 +187,110 @@ ui_change_is_no() {
   [ "$line" = "no" ]
 }
 
-# ---------- 门禁 0.5：Review-Status 契约锁定 ----------
+# ---------- 门禁 0.5：编码前评审锁定（按 tier） ----------
+
+change_dir_abs() {
+  case "$CHANGE_DIR" in
+    "") printf '' ;;
+    /*) printf '%s' "$CHANGE_DIR" ;;
+    *)  printf '%s' "$ROOT/$CHANGE_DIR" ;;
+  esac
+}
+
+meta_tracks_has_ui() {
+  [ -f "$1" ] || return 1
+  awk '
+    /^[[:space:]]*x-review-tracks:/ {
+      line = $0
+      sub(/^[[:space:]]*x-review-tracks:[[:space:]]*/, "", line)
+      if (line ~ /(^|[^A-Za-z0-9_])ui([^A-Za-z0-9_]|$)/) hit = 1
+      f = 1; next
+    }
+    f && /^[[:space:]]*-/ {
+      if ($0 ~ /(^|[^A-Za-z0-9_])ui([^A-Za-z0-9_]|$)/) hit = 1
+      next
+    }
+    f && /^[[:space:]]*$/ { next }
+    f { f = 0 }
+    END { exit !hit }
+  ' "$1"
+}
 
 gate05() {
-  hr '门禁 0.5：Review-Status 契约锁定（AUTO）'
+  hr '门禁 0.5：编码前评审锁定（AUTO，按 tier）'
+  if [ -z "$CHANGE_DIR" ]; then
+    skip '未提供 --change，无法判定 tier'
+    return
+  fi
+
+  local cdir meta tier has_tier=0 review ui_spec status
+  cdir="$(change_dir_abs)"
+  if [ ! -d "$cdir" ]; then
+    fail "change 目录不存在：$cdir"
+    return
+  fi
+  meta="$cdir/.openspec.yaml"
+  tier="standard"
+  if [ -f "$meta" ] && grep -qE '^[[:space:]]*x-tier:' "$meta"; then
+    has_tier=1
+    tier="$(sed -n 's/^[[:space:]]*x-tier:[[:space:]]*//p' "$meta" | head -1 \
+      | sed 's/[[:space:]]*#.*$//; s/^"//; s/"$//; s/^'"'"'//; s/'"'"'$//' | tr -d '[:space:]')"
+  fi
+  case "$tier" in
+    fast|standard|strict) ;;
+    *) fail "无效的 x-tier：$tier（允许 fast|standard|strict）"; return ;;
+  esac
+
   if [ "$REVIEW_MODE" = 0 ]; then
-    skip 'legacy 模式（--no-require-review），不校验 Review-Status'
+    if [ "$has_tier" = 0 ]; then
+      skip 'legacy 模式（--no-require-review）：SKIP（legacy）'
+    else
+      fail '--no-require-review 仅适用于无 x-tier 的历史变更'
+    fi
     return
   fi
-  if [ -z "$UI_SPEC" ] || [ ! -f "$UI_SPEC" ]; then
-    skip '无 ui-spec.md（非 UI 变更）'
+
+  if [ "$tier" = "fast" ]; then
+    skip 'SKIP (fast tier)：零轮编码前评审'
     return
   fi
-  if ui_change_is_no; then
-    skip 'UI Change: no'
-    return
-  fi
-  local line status
-  line="$(grep -m1 -E '^> Review-Status: (PENDING|APPROVED)[[:space:]]*$' "$UI_SPEC" 2>/dev/null | tr -d '\r')"
-  status="$(printf '%s' "$line" | sed -E 's/^> Review-Status: (PENDING|APPROVED).*/\1/')"
-  if [ "$status" = "APPROVED" ]; then
-    pass 'Review-Status: APPROVED'
-  elif [ "$status" = "PENDING" ]; then
-    fail 'Review-Status 为 PENDING：先运行 /openspec-review-change 并由人类批准'
+
+  review="$cdir/review.md"
+  if [ ! -f "$review" ]; then
+    fail "门禁 0.5 FAIL：$tier 变更缺少 review.md（Result: PASS）"
+  elif grep -qE '^- \*\*Result\*\*:[[:space:]]*`?PASS' "$review"; then
+    pass 'review.md Result: PASS'
   else
-    fail '缺少合法的 Review-Status 行（期望第 3 行 > Review-Status: PENDING|APPROVED）'
+    fail '门禁 0.5 FAIL：review.md 的 Result 不是 PASS'
+  fi
+
+  # Track B：存在 ui-spec.md 或 x-review-tracks 含 ui。
+  ui_spec="$cdir/ui-spec.md"
+  if [ -f "$ui_spec" ] || meta_tracks_has_ui "$meta"; then
+    if [ ! -f "$ui_spec" ]; then
+      fail 'Track B 已激活但缺少 ui-spec.md'
+    else
+      status="$(grep -m1 -E '^> Review-Status: (PENDING|APPROVED)[[:space:]]*$' "$ui_spec" 2>/dev/null \
+        | sed -E 's/^> Review-Status: (PENDING|APPROVED).*/\1/')"
+      if [ "$status" = "APPROVED" ]; then
+        pass 'Review-Status: APPROVED'
+      elif [ "$status" = "PENDING" ]; then
+        fail 'Review-Status 为 PENDING：先运行 /openspec-review-change 并由人类批准'
+      else
+        fail '缺少合法的 Review-Status 行（期望第 3 行 > Review-Status: PENDING|APPROVED）'
+      fi
+    fi
   fi
 
   local lint="$ROOT/scripts/onepress-review-lint.sh"
-  if [ -f "$lint" ] && [ -n "$CHANGE_DIR" ]; then
+  if [ -f "$lint" ]; then
     if bash "$lint" --change "$CHANGE_DIR" --quiet; then
-      pass 'review.md 与 ui-spec/sandbox/plan 哈希一致'
+      pass 'review-lint 通过（Result/P0/P1/轮次/五元组/台账/哈希）'
     else
-      fail 'review.md 缺失、过期或未通过（运行 review 工件后重试）'
+      fail 'review-lint 失败：review.md 缺失、过期或未收敛'
     fi
   else
-    note '未找到 scripts/onepress-review-lint.sh，跳过 review.md 哈希校验'
+    note '未找到 scripts/onepress-review-lint.sh，跳过 review-lint'
   fi
 }
 
@@ -488,14 +556,30 @@ else
   printf 'scanned files: 0\n'
 fi
 
+# finish —— 统一输出结论并写遥测；失败静默，不改变退出码。
+finish() {
+  _TELEMETRY_STATUS=pass
+  if [ "$FAIL_COUNT" -gt 0 ]; then _TELEMETRY_STATUS=fail; fi
+  bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit gate.finish \
+    --status "$_TELEMETRY_STATUS" --duration-ms "$((SECONDS * 1000))" \
+    --payload "{\"failed\":$FAIL_COUNT}" >/dev/null 2>&1 || true
+
+  if [ "$FAIL_COUNT" -gt 0 ]; then
+    printf '  FAIL（%d 项失败，%d 条提示）\n' "$FAIL_COUNT" "$NOTE_COUNT"
+    exit 1
+  fi
+  printf '  PASS WITH MANUAL ITEMS（0 项失败，%d 条提示）\n' "$NOTE_COUNT"
+  exit 0
+}
+
 gate0
+gate05
 if ui_change_is_no; then
   printf '\n== 结论\n'
-  printf '  无 UI 变更，门禁 0.5–8 跳过（SKIP）\n'
-  exit 0
+  printf '  无 UI 变更：门禁 1–8 跳过（SKIP）\n'
+  finish
 fi
 
-gate05
 gate2a
 gate2b
 gate4
@@ -505,16 +589,4 @@ gate7
 gate_manual
 
 printf '\n== 结论\n'
-# 遥测埋点：一条门禁事件；失败静默，不改变退出码。
-_TELEMETRY_STATUS=pass
-if [ "$FAIL_COUNT" -gt 0 ]; then _TELEMETRY_STATUS=fail; fi
-bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit gate.finish \
-  --status "$_TELEMETRY_STATUS" --duration-ms "$((SECONDS * 1000))" \
-  --payload "{\"failed\":$FAIL_COUNT}" >/dev/null 2>&1 || true
-
-if [ "$FAIL_COUNT" -gt 0 ]; then
-  printf '  FAIL（%d 项失败，%d 条提示）\n' "$FAIL_COUNT" "$NOTE_COUNT"
-  exit 1
-fi
-printf '  PASS WITH MANUAL ITEMS（0 项失败，%d 条提示）\n' "$NOTE_COUNT"
-exit 0
+finish

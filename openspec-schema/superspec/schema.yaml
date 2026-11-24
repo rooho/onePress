@@ -195,6 +195,14 @@ artifacts:
       Each mandatory section needs at least 80 characters of prose after
       removing HTML comments and whitespace.
 
+      .openspec.yaml METADATA (canonical snippet):
+      x-tier: standard            # enum: fast | standard | strict
+      x-review-tracks: [arch]     # vocabulary: arch, ui; empty list allowed
+      - `x-tier` must be one of `fast`, `standard`, `strict`; when the
+        key is absent the tier stays `standard`.
+      - `x-review-tracks` must be a YAML sequence whose items come from
+        `arch` and `ui`; an empty sequence is allowed.
+
       Focus on architecture and approach, not line-by-line implementation.
       Good design docs explain the "why" behind technical decisions.
 

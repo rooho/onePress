@@ -74,14 +74,100 @@ SPECS_DIR="$CHANGE_DIR/specs"
 
 # ---------- tier 与 review tracks ----------
 TIER="standard"
+TIER_INVALID=0
+TIER_RAW=""
+TIER_LINE=0
+TRACKS_INVALID=0
+TRACKS_BAD=""
+TRACKS_LINE=0
+
+# yaml_scalar <raw> —— 去掉行尾注释、成对引号与首尾空白。
+yaml_scalar() {
+  printf '%s' "$1" \
+    | sed 's/[[:space:]]#.*$//' \
+    | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+    | sed 's/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/'
+}
+
+# collect_track_tokens <yaml> —— 输出 x-review-tracks 的每个 token。
+collect_track_tokens() {
+  awk '
+    /^[[:space:]]*x-review-tracks:/ {
+      v = $0
+      sub(/^[[:space:]]*x-review-tracks:[[:space:]]*/, "", v)
+      sub(/[[:space:]]#.*$/, "", v)
+      sub(/[[:space:]]+$/, "", v)
+      if (v ~ /^\[/) {
+        gsub(/[][,]/, " ", v)
+        n = split(v, parts, " ")
+        for (i = 1; i <= n; i++) if (parts[i] != "") print parts[i]
+      } else if (v != "") {
+        print v
+      }
+      f = 1
+      next
+    }
+    f && /^[[:space:]]*-[[:space:]]*/ {
+      t = $0
+      sub(/^[[:space:]]*-[[:space:]]*/, "", t)
+      print t
+      next
+    }
+    f && /^[[:space:]]*#/ { next }
+    f && /^[[:space:]]*$/ { next }
+    f { f = 0 }
+  ' "$1" 2>/dev/null | while IFS= read -r t; do printf '%s\n' "$(yaml_scalar "$t")"; done
+}
+
+parse_metadata() {
+  [ -f "$YAML" ] || return 0
+  local raw val inline tok tokens
+  if grep -qE '^[[:space:]]*x-tier:' "$YAML"; then
+    TIER_RAW="$(sed -n 's/^[[:space:]]*x-tier:[[:space:]]*//p' "$YAML" | head -1)"
+    TIER_LINE="$(grep -nE '^[[:space:]]*x-tier:' "$YAML" | head -1 | cut -d: -f1)"
+    val="$(yaml_scalar "$TIER_RAW")"
+    case "$val" in
+      fast|standard|strict) TIER="$val" ;;
+      *) TIER_INVALID=1 ;;
+    esac
+  fi
+  if grep -qE '^[[:space:]]*x-review-tracks:' "$YAML"; then
+    TRACKS_LINE="$(grep -nE '^[[:space:]]*x-review-tracks:' "$YAML" | head -1 | cut -d: -f1)"
+    inline="$(sed -n 's/^[[:space:]]*x-review-tracks:[[:space:]]*//p' "$YAML" | head -1 \
+      | sed 's/[[:space:]]#.*$//; s/^[[:space:]]*//; s/[[:space:]]*$//')"
+    case "$inline" in
+      ''|'['*) : ;;
+      *) TRACKS_INVALID=1; TRACKS_BAD='(not a sequence)' ;;
+    esac
+    tokens="$(collect_track_tokens "$YAML")"
+    if [ -z "$inline" ] && [ -z "$tokens" ]; then
+      TRACKS_INVALID=1; TRACKS_BAD='(not a sequence)'
+    fi
+    for tok in $tokens; do
+      case "$tok" in
+        arch|ui) ;;
+        *) TRACKS_INVALID=1; TRACKS_BAD="${TRACKS_BAD:+$TRACKS_BAD, }$tok" ;;
+      esac
+    done
+  fi
+}
+
+parse_metadata
 if [ -n "$TIER_OVERRIDE" ]; then
   TIER="$TIER_OVERRIDE"
-elif [ -f "$YAML" ]; then
-  yaml_tier="$(sed -n 's/^[[:space:]]*x-tier:[[:space:]]*//p' "$YAML" | head -1 | tr -d '"'"'"' ')"
-  case "$yaml_tier" in
-    standard|strict|fast) TIER="$yaml_tier" ;;
-  esac
 fi
+
+# check_metadata —— 元数据非法时按 D-01 记 Tier A；缺键不产生 finding。
+check_metadata() {
+  if [ "$TIER_INVALID" = 1 ]; then
+    add_a D-01 ".openspec.yaml" "${TIER_LINE:-0}" \
+      "invalid x-tier '$(yaml_scalar "$TIER_RAW")'; allowed values: fast|standard|strict"
+  fi
+  if [ "$TRACKS_INVALID" = 1 ]; then
+    add_a D-01 ".openspec.yaml" "${TRACKS_LINE:-0}" \
+      "x-review-tracks must be a sequence of {arch, ui}; invalid token(s): $TRACKS_BAD"
+  fi
+}
 
 TMPDIR_BASE="${TMPDIR:-/tmp}"
 WORKDIR="$(mktemp -d "$TMPDIR_BASE/design-lint.XXXXXX")" || exit 1
@@ -91,10 +177,12 @@ TIER_A_FILE="$WORKDIR/tier_a"
 TIER_B_FILE="$WORKDIR/tier_b"
 SUPPRESSED_FILE="$WORKDIR/suppressed"
 SUPPLIST_FILE="$WORKDIR/suppression_list"
+EVALUATED_FILE="$WORKDIR/evaluated"
 : > "$TIER_A_FILE"
 : > "$TIER_B_FILE"
 : > "$SUPPRESSED_FILE"
 : > "$SUPPLIST_FILE"
+: > "$EVALUATED_FILE"
 
 # 记录: rule<TAB>file<TAB>line<TAB>message
 record() {
@@ -138,6 +226,19 @@ add_b() {
       ;;
   esac
   record "$TIER_B_FILE" "$rule" "$path" "$line" "$msg"
+}
+
+# ---------- evaluated 采集 ----------
+# 规则函数在"前置条件不满足而跳过"时置 RULE_SKIPPED=1；分派处统一记录。
+RULE_SKIPPED=0
+mark_evaluated() {
+  printf '%s\n' "$1" >> "$EVALUATED_FILE"
+}
+run_check() {
+  local rule="$1" fn="$2"
+  RULE_SKIPPED=0
+  "$fn"
+  [ "$RULE_SKIPPED" = 1 ] || mark_evaluated "$rule"
 }
 
 UTF8_LOCALE=""
@@ -229,7 +330,11 @@ section_chars() {
 check_d01() {
   if [ ! -f "$DESIGN" ]; then
     if [ "$TIER" = fast ]; then
+      if [ "$TRACKS_INVALID" = 1 ]; then
+        return 0
+      fi
       log 'D-01 SKIP: fast change without design.md'
+      RULE_SKIPPED=1
       return 0
     fi
     add_a D-01 "design.md" 0 "missing design.md (tier $TIER)"
@@ -301,7 +406,7 @@ has_empty_subsection() {
 }
 
 check_d07() {
-  [ -f "$DESIGN" ] || return 0
+  [ -f "$DESIGN" ] || { RULE_SKIPPED=1; return 0; }
 
   local s0 s0_line s5 s5_line s4 s4_line guard rows
   s0_line="$(heading_line 0)"
@@ -454,14 +559,7 @@ compute_ui_track() {
     ui_track_required=true
   fi
   if [ -f "$YAML" ] && grep -qE '^[[:space:]]*x-review-tracks:' "$YAML"; then
-    local tracks
-    tracks="$(awk '
-      /^[[:space:]]*x-review-tracks:/ { f = 1; print; next }
-      f && /^[[:space:]]*-[[:space:]]*/ { print; next }
-      f && /^[[:space:]]*$/ { next }
-      f { f = 0 }
-    ' "$YAML")"
-    if printf '%s\n' "$tracks" | grep -qiE '(^|[^[:alnum:]_])ui([^[:alnum:]_]|$)'; then
+    if collect_track_tokens "$YAML" | grep -qx 'ui'; then
       ui_track_required=true
     fi
   fi
@@ -492,7 +590,7 @@ collect_anchors() {
 }
 
 check_d03() {
-  [ -s "$ANCHORS_FILE" ] || return 0
+  [ -s "$ANCHORS_FILE" ] || { RULE_SKIPPED=1; return 0; }
   if [ ! -f "$TASKS" ]; then
     add_a D-03 "tasks.md" 0 "tasks.md missing; requirements cannot be traced"
     return 0
@@ -511,7 +609,7 @@ check_d03() {
 }
 
 check_d04() {
-  [ -f "$TASKS" ] || return 0
+  [ -f "$TASKS" ] || { RULE_SKIPPED=1; return 0; }
 
   cut -f1 "$ANCHORS_FILE" > "$WORKDIR/anchor_ids" 2>/dev/null || : > "$WORKDIR/anchor_ids"
 
@@ -567,7 +665,7 @@ check_d04() {
 
 # ---------- D-05: 路径存在性与新建脚本可执行位 ----------
 check_d05() {
-  [ -f "$TASKS" ] || return 0
+  [ -f "$TASKS" ] || { RULE_SKIPPED=1; return 0; }
   local ln rest p block
 
   while IFS=: read -r ln rest; do
@@ -599,7 +697,7 @@ check_d05() {
 
 # ---------- D-06: openspec 严格校验 ----------
 check_d06() {
-  [ "$NO_VALIDATE" = 1 ] && return 0
+  [ "$NO_VALIDATE" = 1 ] && { RULE_SKIPPED=1; return 0; }
   if ! command -v openspec >/dev/null 2>&1; then
     add_b D-06 "design-lint" 0 "openspec CLI not found; strict validation skipped"
     return 0
@@ -759,7 +857,7 @@ check_d08() {
 KNOWN_HEADINGS="Immutable Implementation Guardrails|Context & Non-Goals|System Invariants|Interface & Data Contracts|Failure Modes & Degradation|Rejected Alternatives & Trade-offs|Rollback, Migration & Observability|Goals / Non-Goals|Decisions|Risks / Trade-offs|Migration Plan|Open Questions|Context"
 
 check_d09() {
-  [ -f "$DESIGN" ] || return 0
+  [ -f "$DESIGN" ] || { RULE_SKIPPED=1; return 0; }
   awk -v known="$KNOWN_HEADINGS" '
     function lev(a, b,   la, lb, i, j, cost, d) {
       la = length(a)
@@ -804,15 +902,16 @@ check_d09() {
 # ---------- 执行 ----------
 parse_suppressions
 collect_anchors
-check_d01
-check_d07
-check_d02
-check_d03
-check_d04
-check_d05
-check_d06
-check_d08
-check_d09
+check_metadata
+run_check D-01 check_d01
+run_check D-07 check_d07
+run_check D-02 check_d02
+run_check D-03 check_d03
+run_check D-04 check_d04
+run_check D-05 check_d05
+run_check D-06 check_d06
+run_check D-08 check_d08
+run_check D-09 check_d09
 compute_ui_track
 
 json_records() {
@@ -838,7 +937,7 @@ count_records() {
 }
 
 emit_json() {
-  local a b s pass fail warn found
+  local a b s pass fail warn found items
   a="$(json_records "$TIER_A_FILE")"
   b="$(json_records "$TIER_B_FILE")"
   s="$(json_records "$SUPPRESSED_FILE")"
@@ -847,9 +946,11 @@ emit_json() {
   found="$(cat "$TIER_A_FILE" "$TIER_B_FILE" | cut -f1 | grep -E '^D-[0-9]+$' | sort -u | wc -l | tr -d ' ')"
   pass=$((10 - found))
   [ "$pass" -ge 0 ] || pass=0
-  printf '{"change":"%s","tier":"%s","ui_track_required":%s,"tier_a":[%s],"tier_b":[%s],"suppressed":[%s],"counts":{"pass":%d,"warn":%d,"fail":%d}}\n' \
+  items="$(sort -u "$EVALUATED_FILE" | grep -E '^D-[0-9]+$' \
+    | awk 'BEGIN { first = 1 } { if (!first) printf ","; first = 0; printf "\"%s\"", $0 }')"
+  printf '{"change":"%s","tier":"%s","ui_track_required":%s,"tier_a":[%s],"tier_b":[%s],"suppressed":[%s],"counts":{"pass":%d,"warn":%d,"fail":%d},"evaluated":[%s]}\n' \
     "$(printf '%s' "$CHANGE_NAME" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
-    "$TIER" "$ui_track_required" "$a" "$b" "$s" "$pass" "$warn" "$fail"
+    "$TIER" "$ui_track_required" "$a" "$b" "$s" "$pass" "$warn" "$fail" "$items"
 }
 
 if [ "$JSON_OUT" = 1 ]; then
