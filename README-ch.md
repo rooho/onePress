@@ -7,7 +7,7 @@ onePress 面向"没有专职设计师、由程序员主导"的团队，解决四
 1. **设计靠猜**：以四层 UI 设计底座（知识基线 / 七章节契约 / 可点沙箱 / 组件注册表）加一套默认技术栈（React + Tailwind + shadcn）把设计变成可审计的产物，不再凭训练数据均值配色。底座构成与默认技术栈见 **§2**，"它能不能自己设计 UI 与交互"见 **§2.3**，完整设计路径见 **§2.4**。
 2. **交付靠感觉**：先出单文件 `sandbox-preview.html`（四态 + Light/Dark 切换），把色彩、字体、密度、动效锁死，再写生产组件。
 3. **质量靠自觉**：八项 UI 门禁（Token 纯净度 + WCAG 对比度 + 反模式 + 热区 + 无障碍 + 纯逻辑状态测试 + 人工项）由 `scripts/onepress-gate.sh` 执行；plan 阶段由 `scripts/onepress-plan-lint.sh` 检查 plan + design + tasks 结构；执行阶段强制 TDD、根因调试与实时证据；验证阶段要求 `verification-evidence.md` 与冷上下文代码盲审，由 `scripts/onepress-evidence-lint.sh` 检查。
-4. **运行黑盒**：`scripts/onepress-telemetry.sh` 把安装 / 门禁 / 证据 / 验证 / 步骤事件以单行 JSONL 写到本机 `~/.onepress/telemetry/`，四级关闭（`--no-telemetry` > `ONEPRESS_TELEMETRY=off` > `DO_NOT_TRACK=1` > `CI`），单行 ≤1,800 B、payload 白名单、零网络外联；`status` / `show --last N` / `report` / `export --format otlp-json` 全部离线。M1 **不安装任何 hooks**。
+4. **运行黑盒**：`scripts/onepress-telemetry.sh` 把安装 / 门禁 / 证据 / 验证 / 步骤事件以单行 JSONL 写到本机 `~/.onepress/telemetry/`，隐私优先的四级判定（隐私否决永远最高；真实 CI 平台默认跳过，仅 `ONEPRESS_TELEMETRY_FORCE=1` 覆写；本地 AI 代理即使 `CI=true` 也落盘）、单行 ≤2,048 B、payload 白名单、零网络外联；`status` / `show --last N` / `report` / `export --format otlp-json` 全部离线。M1 **不安装任何 hooks**。
 
 首批支持四个 AI 编码环境：`.qoder/`、`.opencode/`、`.trae/` 与 `.cursor/`。安装零运行时依赖，任意具备文件读写能力的模型都能执行。
 
@@ -451,6 +451,7 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 ├── scripts/                # 发布包侧脚本
 │   ├── onepress-gate.sh    # 门禁 0/0.5/2/4/5/6/7 AUTO + MANUAL 1/3/8（安装）
 │   ├── onepress-plan-lint.sh  # plan + design + tasks 结构门禁（安装）
+│   ├── onepress-design-lint.sh  # design.md §0–§6 契约与 D-01～D-10 检查（安装）
 │   ├── onepress-evidence-lint.sh  # verification-evidence 证据门禁（安装）
 │   ├── onepress-review-lint.sh  # review.md 回执与契约哈希校验（安装）
 │   ├── onepress-verify.sh  # Evidence Map 编排 + --scope/--range/--churn（安装）
@@ -461,7 +462,7 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 └── openspec-schema/superspec/   # 分发给目标仓库的 schema（16 文件，含 templates/ui-spec.md、review.md、review-ledger.md、review-rubric.md、verification.md 与 code-reviewer.md）
 ```
 
-> tooling 逻辑项计 **8** 项（`.ps1` 与同名 `.sh` 同计一项，`onepress-registry-append.sh` 为辅助脚本）：件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。`onepress-skills-prune.sh` 与 `onepress-skills-prune.ps1` 随其余 tooling 脚本一并安装，并在写入任何资产之前运行。
+> tooling 逻辑项计 **9** 项（`.ps1` 与同名 `.sh` 同计一项，`onepress-registry-append.sh` 为辅助脚本）：件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。`onepress-skills-prune.sh` 与 `onepress-skills-prune.ps1` 随其余 tooling 脚本一并安装，并在写入任何资产之前运行。
 
 > `blueprint/`（迭代纲领）与 `openspec/`（本方案自己的规范工作区）位于**开发仓**，永不进入发布包；发布包由 `studio/pack/` 生成。
 

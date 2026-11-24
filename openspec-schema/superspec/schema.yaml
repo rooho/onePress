@@ -163,25 +163,40 @@ artifacts:
       If design.md is empty or doesn't exist, create it from
       the brainstorm.md output.
 
-      Sections:
-      - **Context**: Background, current state, constraints, stakeholders
-      - **Goals / Non-Goals**: What this design achieves and explicitly excludes
-      - **Decisions**: Key technical choices with rationale (why X over Y?). Include alternatives considered.
-      - **Risks / Trade-offs**: Known limitations, things that could go wrong. Format: [Risk] → Mitigation
-      - **Migration Plan**: Steps to deploy, rollback strategy (if applicable)
-      - **Open Questions**: Outstanding decisions or unknowns to resolve
+      Sections (numbered contract; `scripts/onepress-design-lint.sh`
+      enforces these anchors):
+      - **## 0. Immutable Implementation Guardrails**: at least two
+        verifiable MUST NOT guardrails covering undeclared caches /
+        abstraction layers and leftover legacy placeholders. Required
+        for standard and strict changes.
+      - **## 1. Context & Non-Goals**: background, constraints, Goals,
+        and 3-5 explicit Non-Goals (YAGNI). Fewer than 3 or more than 5
+        is a contract violation.
+      - **## 2. System Invariants**: numbered INV-01, INV-02, ...
+        invariants that tasks reference as INV-xx.
+      - **## 3. Interface & Data Contracts**: signatures, payloads,
+        formats, ownership, and which fields are frozen vs evolving.
+      - **## 4. Failure Modes & Degradation**: a table with at least
+        three failure rows and the degradation path for each.
+      - **## 5. Rejected Alternatives & Trade-offs**: one ADR
+        (`### ADR-001`, with Context, Decision, Alternatives
+        considered, Rationale, Consequences) plus a
+        `### Risks / Trade-offs` subsection with a mitigation per row.
+      - **## 6. Rollback, Migration & Observability**: rollback,
+        migration/compatibility window, and health signals. Optional;
+        when present it is validated.
+
+      TIER MATRIX (read `x-tier` from the change's `.openspec.yaml`;
+      default `standard`):
+      - `fast`: design.md may be absent; when present it follows
+        standard.
+      - `standard`: §0-§4 are mandatory.
+      - `strict`: §0-§5 are mandatory.
+      Each mandatory section needs at least 80 characters of prose after
+      removing HTML comments and whitespace.
 
       Focus on architecture and approach, not line-by-line implementation.
       Good design docs explain the "why" behind technical decisions.
-
-      V2.2 DEFENSIVE DESIGN CONTRACT (mandatory):
-      - Include at least one ADR with Context, Decision, Alternatives
-        considered, Rationale, and Consequences.
-      - Include 3-5 explicit Non-Goals (YAGNI). Fewer than 3 or more
-        than 5 is a contract violation.
-      - Include Risks / Trade-offs with a mitigation for each row.
-      - Record rejected alternatives; the implementer must not
-        re-litigate settled decisions without new evidence.
 
       UI CHANGE GATE (onePress):
       Before writing design.md, read `**UI Change**: yes|no` from

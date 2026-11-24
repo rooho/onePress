@@ -70,6 +70,18 @@ test.describe('onePress L1 sandbox pre-flight', () => {
               .map((r) => r.cssText.slice(0, 80));
           }));
         expect(hexOutsideVars, '变量声明块之外出现硬编码 Hex').toEqual([]);
+
+        await page.keyboard.press('Tab');
+        const focusVisible = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          if (!el || el === document.body) return true;
+          const s = window.getComputedStyle(el);
+          const outlineWidth = parseFloat(s.outlineWidth || '0');
+          const boxShadow = s.boxShadow || 'none';
+          const ring = boxShadow !== 'none' && boxShadow !== '';
+          return outlineWidth > 0 || ring;
+        });
+        expect(focusVisible, '键盘焦点不可见（无 outline 或 ring）').toBe(true);
       });
     }
   }

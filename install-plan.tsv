@@ -85,6 +85,7 @@ harness:all	openspec-schema/superspec/templates/tasks.md	openspec/schemas/supers
 harness:all	openspec-schema/superspec/templates/ui-spec.md	openspec/schemas/superspec/templates/ui-spec.md
 harness:all	openspec-schema/superspec/templates/verification.md	openspec/schemas/superspec/templates/verification.md
 harness:all	openspec-schema/superspec/templates/verify.md	openspec/schemas/superspec/templates/verify.md
+tooling	scripts/onepress-design-lint.sh	scripts/onepress-design-lint.sh
 tooling	scripts/onepress-evidence-lint.sh	scripts/onepress-evidence-lint.sh
 tooling	scripts/onepress-gate.sh	scripts/onepress-gate.sh
 tooling	scripts/onepress-plan-lint.sh	scripts/onepress-plan-lint.sh

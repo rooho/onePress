@@ -2,13 +2,14 @@
 onepress-telemetry.ps1 — onePress 本地遥测（Windows 对等实现）
 
   pwsh -File scripts/onepress-telemetry.ps1 emit <event> [-Status pass|fail]
-       [-Step name] [-DurationMs n] [-Payload json] [-NoTelemetry]
+       [-Step name] [-DurationMs n] [-Payload json] [-TokenIn text] [-TokenOut text]
+       [-TokenMethod heuristic_v2|harness_native] [-Round n] [-NoTelemetry]
   pwsh -File scripts/onepress-telemetry.ps1 status [-NoTelemetry]
   pwsh -File scripts/onepress-telemetry.ps1 show [-Last n]
 
-写入 ~/.onepress/telemetry/YYYY-MM.jsonl。共享锁冲突时最多重试 3 次、
-每次退避 30 ms（总预算 ≤200 ms），仍失败则降级写入 spool 并退出 0。
-退出码：0 成功（含静默降级）；2 参数错误。
+写入 ~/.onepress/telemetry/YYYY-MM.jsonl，单行上限 2,048 B。
+共享锁冲突时最多重试 5 次，退避 15→240 ms；仍失败则降级写入 spool 并退出 0。
+所有写异常 Fail-Open。退出码：0 成功（含静默降级）；2 参数错误。
 #>
 param(
   [Parameter(Position = 0)][string]$Command = '',
@@ -17,6 +18,10 @@ param(
   [string]$Step = '',
   [int]$DurationMs = -1,
   [string]$Payload = '',
+  [string]$TokenIn = '',
+  [string]$TokenOut = '',
+  [string]$TokenMethod = 'heuristic_v2',
+  [int]$Round = -1,
   [int]$Last = 20,
   [switch]$NoTelemetry
 )
@@ -24,11 +29,27 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $TelemetryV = 1
-$LineLimit = 1800
+$LineLimit = 2048
 $SessionLimit = 128
 $FieldLimit = 96
-$MaxAttempts = 3
-$RetryDelayMs = 30
+$MaxAttempts = 5
+$MinRetryDelayMs = 15
+$MaxRetryDelayMs = 240
+
+# heuristic_v2 权重：ceil(ascii/4.0 + sym/2.2 + 1.35*non_ascii)。
+$TokenAsciiDiv = 4.0
+$TokenSymDiv = 2.2
+$TokenNonAsciiWeight = 1.35
+
+# 四级判定的单一常量源，与 sh 侧逐项一致。
+$CiEnvVars = @(
+  'GITHUB_ACTIONS', 'GITLAB_CI', 'CIRCLECI', 'JENKINS_URL', 'BUILDKITE',
+  'TF_BUILD', 'TEAMCITY_VERSION', 'APPVEYOR', 'TRAVIS', 'DRONE',
+  'BITBUCKET_BUILD_NUMBER', 'CODEBUILD_BUILD_ID'
+)
+$AgentEnvVars = @(
+  'AI_AGENT', 'CLAUDECODE', 'CURSOR_AGENT', 'OPENCODE', 'TRAE_PROJECT_DIR', 'QODER_CONFIG_DIR'
+)
 
 $StorageDir = Join-Path $HOME '.onepress'
 $TelemetryDir = Join-Path $StorageDir 'telemetry'
@@ -45,13 +66,84 @@ $EventCatalog = @(
   'verify.finish', 'step.start', 'step.finish'
 )
 
+function Get-EnvValue {
+  param([string]$Name)
+  $value = [Environment]::GetEnvironmentVariable($Name)
+  if ($null -eq $value) { return '' }
+  return $value.Trim()
+}
+
+# 配置 telemetry.enabled=false 属于隐私硬否决。
+function Test-TelemetryConfigDisabled {
+  $path = Join-Path $StorageDir 'config.yaml'
+  if (-not (Test-Path -LiteralPath $path)) { return $false }
+  $inSection = $false
+  try {
+    foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+      # 用原始行判断缩进：缩进的 enabled 属于上一段，不得重置 inSection。
+      if ($line -match '^telemetry:\s*$') { $inSection = $true; continue }
+      if ($line -match '^[^\s#]') { $inSection = $false }
+      if ($inSection -and $line.Trim() -match '^enabled:\s*(false|0|off|no)\s*(#.*)?$') { return $true }
+    }
+  } catch {
+    return $false
+  }
+  return $false
+}
+
 function Get-DisabledReason {
   if ($NoTelemetry) { return 'flag' }
-  if ($env:ONEPRESS_TELEMETRY -in @('off', 'false', '0')) { return 'env' }
-  if ($env:ONEPRESS_TELEMETRY -in @('on', 'true', '1')) { return '' }
-  if ($env:DO_NOT_TRACK -in @('1', 'true')) { return 'dnt' }
-  if ($env:CI -in @('true', '1')) { return 'ci' }
+  $telemetry = (Get-EnvValue 'ONEPRESS_TELEMETRY').ToLowerInvariant()
+  if ($telemetry -in @('0', 'off', 'false')) { return 'env' }
+  $dnt = (Get-EnvValue 'DO_NOT_TRACK').ToLowerInvariant()
+  if ($dnt -in @('1', 'true', 'yes', 'on')) { return 'do-not-track' }
+  if (Test-TelemetryConfigDisabled) { return 'config' }
+  $forced = $false
+  foreach ($name in $CiEnvVars) {
+    if (Get-EnvValue $name) {
+      $force = (Get-EnvValue 'ONEPRESS_TELEMETRY_FORCE').ToLowerInvariant()
+      if ($force -eq '1' -or $force -eq 'true') { $forced = $true }
+      if (-not $forced) { return 'ci' }
+      break
+    }
+  }
   return ''
+}
+
+function Get-TelemetrySurface {
+  foreach ($name in $AgentEnvVars) {
+    $value = (Get-EnvValue $name).ToLowerInvariant()
+    if (-not $value) { continue }
+    if ($value -in @('0', 'false', 'off', 'no')) { continue }
+    return 'agent'
+  }
+  return 'local'
+}
+
+# heuristic_v2：按 Unicode 码点分类，非 BMP 字符（代理对）只计 1 个码点。
+function Get-TokenEstimate {
+  param([string]$Text)
+  if (-not $Text) { return 0 }
+  $ascii = 0
+  $sym = 0
+  $nonAscii = 0
+  for ($i = 0; $i -lt $Text.Length; $i++) {
+    $ch = $Text[$i]
+    $code = [int]$ch
+    if ([char]::IsHighSurrogate($ch) -and ($i + 1) -lt $Text.Length -and [char]::IsLowSurrogate($Text[$i + 1])) {
+      $code = [char]::ConvertToUtf32($Text, $i)
+      $i++
+    }
+    if ($code -gt 127) {
+      $nonAscii++
+    } elseif (($code -ge 48 -and $code -le 57) -or ($code -ge 65 -and $code -le 90) -or ($code -ge 97 -and $code -le 122)) {
+      $ascii++
+    } else {
+      $sym++
+    }
+  }
+  $value = ($ascii / $TokenAsciiDiv) + ($sym / $TokenSymDiv) + ($TokenNonAsciiWeight * $nonAscii)
+  return [int][Math]::Ceiling($value)
 }
 
 function Get-InstallId {
@@ -94,11 +186,6 @@ function Get-ProjectId {
   }
 }
 
-function ConvertTo-JsonString {
-  param([string]$Value)
-  return ($Value | ConvertTo-Json -Compress)
-}
-
 # 剔除 C0 控制字符与 DEL，与 bash 侧 json_escape 的口径一致。
 function Remove-ControlChars {
   param([string]$Value)
@@ -119,16 +206,36 @@ function Test-SafePayloadString {
   return $true
 }
 
+# Get-Utf8Prefix <text> <max-bytes> —— 按 UTF-8 字节上限截断，且不切断代理对。
+function Get-Utf8Prefix {
+  param([string]$Text, [int]$MaxBytes)
+  if ($MaxBytes -le 0 -or -not $Text) { return '' }
+  $used = 0
+  $index = 0
+  while ($index -lt $Text.Length) {
+    $width = 1
+    if ([char]::IsHighSurrogate($Text[$index]) -and ($index + 1) -lt $Text.Length -and [char]::IsLowSurrogate($Text[$index + 1])) {
+      $width = 2
+    }
+    $bytes = [Text.Encoding]::UTF8.GetByteCount($Text.Substring($index, $width))
+    if (($used + $bytes) -gt $MaxBytes) { break }
+    $used += $bytes
+    $index += $width
+  }
+  return $Text.Substring(0, $index)
+}
+
+# 返回白名单内的有序键值集合；无合法字段时返回 $null。
 function Get-FilteredPayload {
   param([string]$Json)
-  if (-not $Json) { return '' }
+  if (-not $Json) { return $null }
   try {
     $object = $Json | ConvertFrom-Json
   } catch {
-    return ''
+    return $null
   }
-  if ($null -eq $object -or $object -is [array]) { return '' }
-  $pairs = New-Object System.Collections.Generic.List[string]
+  if ($null -eq $object -or $object -is [array]) { return $null }
+  $result = [ordered]@{}
   foreach ($prop in $object.PSObject.Properties) {
     if ($AllowedPayloadKeys -notcontains $prop.Name) { continue }
     $value = $prop.Value
@@ -139,10 +246,10 @@ function Get-FilteredPayload {
     } elseif (-not ($value -is [int] -or $value -is [long] -or $value -is [double] -or $value -is [decimal] -or $value -is [bool])) {
       continue
     }
-    $pairs.Add(('"{0}":{1}' -f $prop.Name, ($value | ConvertTo-Json -Compress -Depth 1)))
+    $result[$prop.Name] = $value
   }
-  if ($pairs.Count -eq 0) { return '' }
-  return '{' + ($pairs -join ',') + '}'
+  if ($result.Count -eq 0) { return $null }
+  return $result
 }
 
 function New-Envelope {
@@ -176,11 +283,29 @@ function New-Envelope {
   $installId = Get-InstallId
   if ([Text.Encoding]::UTF8.GetByteCount($installId) -gt 64 -or -not (Test-SafePayloadString -Value $installId)) { $installId = 'unknown' }
   $projectId = Get-ProjectId
-  $filtered = Get-FilteredPayload -Json $Payload
+  $surface = Get-TelemetrySurface
+  $payloadObject = Get-FilteredPayload -Json $Payload
+  $payloadKeys = @()
+  if ($null -ne $payloadObject) { $payloadKeys = @($payloadObject.Keys) }
+
+  $tokenInJson = $null
+  $tokenOutJson = $null
+  $tokenMethodJson = $null
+  if ($TokenIn -or $TokenOut) {
+    if ($TokenMethod -eq 'harness_native') {
+      if ($TokenIn -match '^[0-9]+$') { $tokenInJson = [int64]$TokenIn }
+      if ($TokenOut -match '^[0-9]+$') { $tokenOutJson = [int64]$TokenOut }
+      $tokenMethodJson = 'harness_native'
+    } else {
+      if ($TokenIn) { $tokenInJson = Get-TokenEstimate -Text $TokenIn }
+      if ($TokenOut) { $tokenOutJson = Get-TokenEstimate -Text $TokenOut }
+      $tokenMethodJson = 'heuristic_v2'
+    }
+  }
 
   # 整行由 JSON 序列化器生成：不再手拼引号，避免转义遗漏。
   $build = {
-    param([bool]$WithSession, [bool]$WithPayload, [bool]$Truncated)
+    param([bool]$WithSession, [int]$PayloadCount, [bool]$Truncated, [hashtable]$Override = @{})
     $envelope = [ordered]@{
       telemetry_v      = $TelemetryV
       event            = (Remove-ControlChars $EventName)
@@ -190,27 +315,63 @@ function New-Envelope {
       session_id       = $(if ($WithSession) { Remove-ControlChars $sessionValue } else { $null })
       onepress         = (Remove-ControlChars $version)
       status           = (Remove-ControlChars $status)
-      token_in_est     = $null
-      token_out_est    = $null
-      token_est_method = $null
+      surface          = $surface
+      token_in_est     = $tokenInJson
+      token_out_est    = $tokenOutJson
+      token_est_method = $tokenMethodJson
     }
     if ($step) { $envelope['step'] = (Remove-ControlChars $step) }
     if ($DurationMs -ge 0) { $envelope['duration_ms'] = $DurationMs }
-    if ($WithPayload -and $filtered) { $envelope['payload'] = ($filtered | ConvertFrom-Json) }
+    if ($Round -ge 0) { $envelope['round'] = $Round }
+    if ($PayloadCount -gt 0) {
+      $trimmed = [ordered]@{}
+      for ($i = 0; $i -lt $PayloadCount -and $i -lt $payloadKeys.Count; $i++) {
+        $key = $payloadKeys[$i]
+        $value = $payloadObject[$key]
+        if ($Override.ContainsKey($key)) { $value = $Override[$key] }
+        $trimmed[$key] = $value
+      }
+      $envelope['payload'] = $trimmed
+    }
     if ($Truncated) { $envelope['truncated'] = $true }
     return ($envelope | ConvertTo-Json -Compress -Depth 10)
   }
 
   $hasSession = $null -ne $sessionValue
-  $line = & $build $hasSession $true $sessionDropped
+  $payloadCount = $payloadKeys.Count
+  $line = & $build $hasSession $payloadCount $sessionDropped
   if ([Text.Encoding]::UTF8.GetByteCount($line) -gt $LineLimit) {
-    $line = & $build $hasSession $false $true
+    # 按白名单从尾部丢弃 payload 字段，但保留首个字段待下一步按字节截断。
+    while ($payloadCount -gt 1) {
+      $payloadCount--
+      $line = & $build $hasSession $payloadCount $true
+      if ([Text.Encoding]::UTF8.GetByteCount($line) -le $LineLimit) { break }
+    }
+  }
+  # 单字段字符串仍超限时按 UTF-8 字节截断该字段，保留白名单字段名与合法 JSON。
+  if ([Text.Encoding]::UTF8.GetByteCount($line) -gt $LineLimit -and $payloadCount -gt 0) {
+    $firstKey = $payloadKeys[0]
+    $firstValue = $payloadObject[$firstKey]
+    if ($firstValue -is [string] -and $firstValue.Length -gt 0 -and
+        -not ($firstValue -match '["\x00-\x1F\x7F]')) {
+      $baseLine = & $build $hasSession 0 $true
+      $skeleton = ',"payload":{"' + $firstKey + '":""}'
+      $budget = $LineLimit - [Text.Encoding]::UTF8.GetByteCount($baseLine) - [Text.Encoding]::UTF8.GetByteCount($skeleton)
+      if ($budget -gt 0) {
+        $prefix = Get-Utf8Prefix -Text $firstValue -MaxBytes $budget
+        if ($prefix) {
+          $override = @{}
+          $override[$firstKey] = $prefix
+          $line = & $build $hasSession 1 $true $override
+        }
+      }
+    }
   }
   if ([Text.Encoding]::UTF8.GetByteCount($line) -gt $LineLimit) {
-    $line = & $build $false $false $true
+    $line = & $build $false 0 $true
   }
   if ([Text.Encoding]::UTF8.GetByteCount($line) -gt $LineLimit) {
-    $line = '{"telemetry_v":' + $TelemetryV + ',"event":"unknown","ts":"1970-01-01T00:00:00+00:00","install_id":"unknown","project_id":"unknown","session_id":null,"onepress":"unknown","status":"unknown","token_in_est":null,"token_out_est":null,"token_est_method":null,"truncated":true}'
+    $line = '{"telemetry_v":' + $TelemetryV + ',"event":"unknown","ts":"1970-01-01T00:00:00+00:00","install_id":"unknown","project_id":"unknown","session_id":null,"onepress":"unknown","status":"unknown","surface":"' + $surface + '","token_in_est":null,"token_out_est":null,"token_est_method":null,"truncated":true}'
   }
   return @{ Line = $line; Month = $month }
 }
@@ -220,7 +381,8 @@ function Write-Spool {
   New-Item -ItemType Directory -Force -Path $SpoolDir | Out-Null
   $name = '{0}-{1}.jsonl' -f $PID, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
   $path = Join-Path $SpoolDir $name
-  [System.IO.File]::AppendAllText($path, $Line + "`n", [Text.Encoding]::UTF8)
+  # UTF-8 无 BOM：与 FileStream 主路径一致，保证 spool 行可被严格 JSON 解析。
+  [System.IO.File]::AppendAllText($path, $Line + "`n", [System.Text.UTF8Encoding]::new($false))
 }
 
 function Write-OnePressEvent {
@@ -228,7 +390,9 @@ function Write-OnePressEvent {
   New-Item -ItemType Directory -Force -Path $TelemetryDir | Out-Null
   $path = Join-Path $TelemetryDir ($Month + '.jsonl')
   $bytes = [Text.Encoding]::UTF8.GetBytes($Line + "`n")
-  for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+  $delay = $MinRetryDelayMs
+  # 首次尝试 + 最多 5 次重试；退避 15/30/60/120/240 ms。
+  for ($attempt = 0; $attempt -le $MaxAttempts; $attempt++) {
     $stream = $null
     try {
       $stream = [System.IO.FileStream]::new(
@@ -240,10 +404,16 @@ function Write-OnePressEvent {
       $stream.Write($bytes, 0, $bytes.Length)
       $stream.Flush()
       $stream.Dispose()
+      $stream = $null
       return 'primary'
     } catch {
-      if ($stream) { $stream.Dispose() }
-      Start-Sleep -Milliseconds $RetryDelayMs
+      if ($null -ne $stream) {
+        try { $stream.Dispose() } catch { $null = $_ }
+      }
+      if ($attempt -lt $MaxAttempts) {
+        Start-Sleep -Milliseconds $delay
+        $delay = [Math]::Min($delay * 2, $MaxRetryDelayMs)
+      }
     }
   }
   Write-Spool -Line $Line
@@ -262,8 +432,12 @@ function Invoke-Emit {
   }
   $reason = Get-DisabledReason
   if ($reason) { exit 0 }
-  $envelope = New-Envelope
-  Write-OnePressEvent -Line $envelope.Line -Month $envelope.Month | Out-Null
+  try {
+    $envelope = New-Envelope
+    Write-OnePressEvent -Line $envelope.Line -Month $envelope.Month | Out-Null
+  } catch {
+    [Console]::Error.WriteLine('emit: telemetry write skipped: ' + $_.Exception.Message)
+  }
   exit 0
 }
 

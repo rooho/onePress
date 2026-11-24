@@ -63,7 +63,7 @@
 **红线（违反任一条立即中止安装并报告）：**
 
 1. 禁止覆盖项目级资产：`docs/ui-components.md`、`openspec/changes/` 及其下任何文件。
-2. 禁止修改目标仓库的业务代码与既有业务文档（仅允许写入 `HARNESS_SET` 内的 `.qoder/`、`.opencode/`、`.trae/`、`.cursor/`、`openspec/schemas/`、`scripts/onepress-gate.sh`、`scripts/onepress-plan-lint.sh`、`scripts/onepress-evidence-lint.sh`、`scripts/onepress-review-lint.sh`、`scripts/onepress-verify.sh`、`scripts/onepress-telemetry.sh`、`scripts/onepress-telemetry.ps1`、`scripts/sandbox-preflight.spec.ts`、`onePress.lock`、`docs/ui-components.md`（首装初始化）、`.agents/skills/`（**仅允许插入技能引用行，禁止改写技能正文**））。
+2. 禁止修改目标仓库的业务代码与既有业务文档（仅允许写入 `HARNESS_SET` 内的 `.qoder/`、`.opencode/`、`.trae/`、`.cursor/`、`openspec/schemas/`、`scripts/onepress-gate.sh`、`scripts/onepress-plan-lint.sh`、`scripts/onepress-design-lint.sh`、`scripts/onepress-evidence-lint.sh`、`scripts/onepress-review-lint.sh`、`scripts/onepress-verify.sh`、`scripts/onepress-telemetry.sh`、`scripts/onepress-telemetry.ps1`、`scripts/sandbox-preflight.spec.ts`、`onePress.lock`、`docs/ui-components.md`（首装初始化）、`.agents/skills/`（**仅允许插入技能引用行，禁止改写技能正文**））。
 3. 禁止删除用户本地文件（升级时仅允许删除将被全量覆盖的 harness 目录内的旧文件、退役入口与 OpenSpec 1.x 生成物）。
 
 **逐字写入约束：模板包内所有文件必须逐字写入目标路径，禁止改写、精简或重排内容；无法逐字写入时中止并报告。**
@@ -83,6 +83,7 @@
 | `openspec-schema/superspec/**`（16 文件） | `openspec/schemas/superspec/`（schema.yaml + templates/ 15 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`） |
 | `scripts/onepress-gate.sh` | `scripts/onepress-gate.sh`（tooling 层，UI 门禁 0.5） |
 | `scripts/onepress-plan-lint.sh` | `scripts/onepress-plan-lint.sh`（tooling 层，plan + design + tasks 结构门禁） |
+| `scripts/onepress-design-lint.sh` | `scripts/onepress-design-lint.sh`（tooling 层，design.md §0–§6 契约与 D-01～D-10 检查） |
 | `scripts/onepress-evidence-lint.sh` | `scripts/onepress-evidence-lint.sh`（tooling 层，verification-evidence 证据门禁） |
 | `scripts/onepress-review-lint.sh` | `scripts/onepress-review-lint.sh`（tooling 层，review.md 回执与哈希门禁） |
 | `scripts/onepress-verify.sh` | `scripts/onepress-verify.sh`（tooling 层，证据编排与 `--range`/`--churn`） |
@@ -193,6 +194,7 @@ rules:
   plan:
     - 每个 Task MUST 包含 Files / Interfaces / TDD 步骤 / Run 与 Expected
     - 写完后 MUST 运行 scripts/onepress-plan-lint.sh 并修复所有 FAIL
+    - design 阶段写完后 MUST 运行 scripts/onepress-design-lint.sh --change <change-dir> 并修复所有 Tier A FAIL
   apply:
     - TDD 铁律：没有先失败的测试，绝不编写生产代码
     - 根因调试铁律：连续两次修复无效必须停止补丁并按四阶段溯源
@@ -261,7 +263,7 @@ rules:
 
 ```json
 {
-  "version": "2.4.0",
+  "version": "2.4.2-alpha.1",
   "installedAt": "2026-11-16T00:00:00Z",
   "harnesses": {
     "qoder": true,
@@ -280,7 +282,8 @@ rules:
     ".qoder/commands/openspec-review-change.md",
     ".qoder/commands/openspec-finish-change.md",
     "scripts/onepress-gate.sh",
-    "scripts/onepress-plan-lint.sh"
+    "scripts/onepress-plan-lint.sh",
+    "scripts/onepress-design-lint.sh"
   ]
 }
 ```
@@ -360,7 +363,7 @@ rules:
 ### OpenSpec Schema 验收项
 
 - [ ] `openspec/schemas/superspec/schema.yaml` 与 `templates/` 15 个模板文件齐全（共 16 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`）
-- [ ] `scripts/onepress-telemetry.sh status` 可执行：默认输出 `telemetry: enabled`，`CI=true` 下输出 `telemetry: disabled (ci)`；M1 不安装任何 hooks
+- [ ] `scripts/onepress-telemetry.sh status` 可执行：默认输出 `telemetry: enabled`，`GITHUB_ACTIONS=true` 下输出 `telemetry: disabled (ci)`；`CI=true` 且存在 `AI_AGENT` 时仍为 enabled（surface=agent）；M1 不安装任何 hooks
 - [ ] `schema.yaml` 含 `verify-report` 工件（生成 `verification-evidence.md`），且 `verify` 依赖 `verify-report`；含 `review` 工件（生成 `review.md`），且 `apply.requires` 包含 `review`
 - [ ] `openspec schemas` 可列出 `superspec (project)`
 - [ ] `openspec/config.yaml` 存在且顶层 `schema:` 为 `superspec`，顶层 `rules:` 含 `proposal` / `specs` / `design` / `tasks` / `plan` / `apply` / `verify-report` 七组键（缺失任一项即判定失败）
@@ -375,8 +378,8 @@ rules:
 - [ ] 默认 `SKIP` 时未执行任何 `npm install` / `uipro init` / 网络请求
 - [ ] `INSTALL` 失败已降级为 `SKIP (<原因>)`，安装结论仍为成功（不计入失败项）
 - [ ] `docs/design-system/projectbaseline/MASTER.md` 若已存在，内容逐字节不变
-- [ ] `scripts/onepress-gate.sh`、`scripts/onepress-plan-lint.sh`、`scripts/onepress-evidence-lint.sh`、`scripts/onepress-review-lint.sh`、`scripts/onepress-verify.sh` 与 `scripts/sandbox-preflight.spec.ts` 存在且与模板包逐字节一致（tooling 层）
-- [ ] `bash -n scripts/onepress-plan-lint.sh`、`bash -n scripts/onepress-evidence-lint.sh`、`bash -n scripts/onepress-review-lint.sh` 与 `bash -n scripts/onepress-verify.sh` 均返回 0
+- [ ] `scripts/onepress-gate.sh`、`scripts/onepress-plan-lint.sh`、`scripts/onepress-design-lint.sh`、`scripts/onepress-evidence-lint.sh`、`scripts/onepress-review-lint.sh`、`scripts/onepress-verify.sh` 与 `scripts/sandbox-preflight.spec.ts` 存在且与模板包逐字节一致（tooling 层）
+- [ ] `bash -n scripts/onepress-plan-lint.sh`、`bash -n scripts/onepress-design-lint.sh`、`bash -n scripts/onepress-evidence-lint.sh`、`bash -n scripts/onepress-review-lint.sh` 与 `bash -n scripts/onepress-verify.sh` 均返回 0
 - [ ] L1 预检依赖缺失时报告记 `SKIP`，且安装结论仍为成功（不计入失败项）
 
 ### 安装范围验收项

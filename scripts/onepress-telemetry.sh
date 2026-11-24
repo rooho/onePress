@@ -19,10 +19,10 @@
 set -uo pipefail
 
 TELEMETRY_V=1
-LINE_LIMIT=1800
+LINE_LIMIT=2048
 MAX_BYTES=5242880
 DEFAULT_KEEP_MONTHS=12
-# 可被外部输入撑大的字段：超限即丢弃，保证单行 1,800 B 是硬上限。
+# 可被外部输入撑大的字段：超限即丢弃，保证单行 2,048 B 是硬上限。
 SESSION_LIMIT=128
 STATUS_LIMIT=40
 STEP_LIMIT=96
@@ -34,10 +34,21 @@ EVENT_CATALOG="install.start install.finish gate.finish evidence.finish verify.f
 # payload 白名单：只允许元数据类标量字段。
 PAYLOAD_KEYS="gate change harness mode scope stage round passed failed skipped total ok rate"
 
-# heuristic_v1 加权参数：ASCII 每 4 B 一个 token，CJK 每 3 B（即每字）一个，标点每 2 B 一个。
-TOKEN_ASCII_BYTES=4
-TOKEN_CJK_BYTES=3
-TOKEN_PUNCT_BYTES=2
+# heuristic_v2 权重：ceil(ascii/4.0 + sym/2.2 + 1.35*non_ascii)，按 Unicode 码点分类。
+TOKEN_ASCII_DIV=4.0
+TOKEN_SYM_DIV=2.2
+TOKEN_NON_ASCII_WEIGHT=1.35
+
+# 四级判定的单一常量源：真实 CI 平台变量与本地 AI 代理标识。
+CI_ENV_VARS="GITHUB_ACTIONS GITLAB_CI CIRCLECI JENKINS_URL BUILDKITE TF_BUILD TEAMCITY_VERSION APPVEYOR TRAVIS DRONE BITBUCKET_BUILD_NUMBER CODEBUILD_BUILD_ID"
+AGENT_ENV_VARS="AI_AGENT CLAUDECODE CURSOR_AGENT OPENCODE TRAE_PROJECT_DIR QODER_CONFIG_DIR"
+
+# 关闭原因字符串：供 status / 测试 / 文档共用。
+REASON_FLAG="flag"
+REASON_ENV="env"
+REASON_DNT="do-not-track"
+REASON_CI="ci"
+REASON_CONFIG="config"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STORAGE_DIR="$HOME/.onepress"
@@ -47,10 +58,13 @@ SPOOL_DIR="$TELEMETRY_DIR/spool"
 ENVELOPE_MONTH=""
 ENVELOPE_LINE=""
 TELEMETRY_FLAG=0
+SURFACE=""
 TOKEN_IN_JSON="null"
 TOKEN_OUT_JSON="null"
 TOKEN_METHOD_JSON="null"
 CURRENT_ROUND=""
+FIT_PAYLOAD=""
+FIT_TRUNCATED=0
 
 usage() {
   cat <<'EOF'
@@ -102,6 +116,11 @@ json_escape() {
 
 byte_len() {
   printf '%s' "$1" | wc -c | tr -d ' '
+}
+
+# env_value <name> —— 读取环境变量并去掉 CRLF 注入的尾部 \r；未设置返回空串。
+env_value() {
+  printf '%s' "${!1:-}" | tr -d '\r'
 }
 
 sha256_hex() {
@@ -210,19 +229,30 @@ project_id() {
 
 # ---------- Token 估算 ----------
 
-# estimate_tokens <text> —— heuristic_v1：按 ASCII / CJK / 标点字节加权，零外部依赖。
+# estimate_tokens <text> —— heuristic_v2：按 Unicode 码点分类后加权，零外部依赖。
+# ascii = [A-Za-z0-9] 码点；sym = 其余 ASCII（含空白与符号）；non_ascii = 码点 > 127。
+# 非 ASCII 码点用「非 ASCII 字节数 - UTF-8 续字节数」统计，避免按字节高估。
 estimate_tokens() {
-  local text="$1" total="0" cjk_bytes="0" punct_bytes="0" ascii_bytes="0"
+  local text="$1" total="0" nonascii_bytes="0" cont_bytes="0"
+  local non_ascii="0" ascii_alnum="0" ascii_total="0" sym="0"
   total="$(printf '%s' "$text" | wc -c | tr -d ' ')"
-  if [ "$total" -le 0 ]; then
-    printf '0'
-    return 0
-  fi
-  cjk_bytes="$(printf '%s' "$text" | LC_ALL=C tr -d '\000-\177' | wc -c | tr -d ' ')"
-  punct_bytes="$(printf '%s' "$text" | LC_ALL=C tr -cd '[:punct:]' | wc -c | tr -d ' ')"
-  ascii_bytes=$((total - cjk_bytes - punct_bytes))
-  [ "$ascii_bytes" -ge 0 ] || ascii_bytes=0
-  printf '%s' $((ascii_bytes / TOKEN_ASCII_BYTES + cjk_bytes / TOKEN_CJK_BYTES + punct_bytes / TOKEN_PUNCT_BYTES + 1))
+  [ "$total" -gt 0 ] || { printf '0'; return 0; }
+  nonascii_bytes="$(printf '%s' "$text" | LC_ALL=C tr -cd '\200-\377' | wc -c | tr -d ' ')"
+  cont_bytes="$(printf '%s' "$text" | LC_ALL=C tr -cd '\200-\277' | wc -c | tr -d ' ')"
+  non_ascii=$((nonascii_bytes - cont_bytes))
+  [ "$non_ascii" -ge 0 ] || non_ascii=0
+  ascii_alnum="$(printf '%s' "$text" | LC_ALL=C tr -cd 'A-Za-z0-9' | wc -c | tr -d ' ')"
+  ascii_total=$((total - nonascii_bytes))
+  [ "$ascii_total" -ge 0 ] || ascii_total=0
+  sym=$((ascii_total - ascii_alnum))
+  [ "$sym" -ge 0 ] || sym=0
+  awk -v a="$ascii_alnum" -v s="$sym" -v n="$non_ascii" \
+    -v ad="$TOKEN_ASCII_DIV" -v sd="$TOKEN_SYM_DIV" -v nw="$TOKEN_NON_ASCII_WEIGHT" 'BEGIN {
+      v = a / ad + s / sd + nw * n
+      i = int(v)
+      if (v > i) i++
+      printf "%d", i
+    }'
 }
 
 # resolve_token <raw> <method> —— 返回 token 估算的 JSON 字面量。
@@ -244,24 +274,82 @@ resolve_token() {
 
 # ---------- 关闭开关 ----------
 
-# disabled_reason —— 按优先级返回关闭来源，开启时返回空串。
-# 优先级：--no-telemetry > ONEPRESS_TELEMETRY=off > DO_NOT_TRACK=1 > CI=true|1。
-# 显式 ONEPRESS_TELEMETRY=on 压过 DO_NOT_TRACK 与 CI。
+# config_disabled —— 配置 telemetry.enabled=false 时返回 0。
+# 只读 ~/.onepress/config.yaml 的 telemetry: 段，命中 privacy 硬否决。
+config_disabled() {
+  local cfg="$STORAGE_DIR/config.yaml"
+  [ -f "$cfg" ] || return 1
+  tr -d '\r' < "$cfg" 2>/dev/null | awk '
+    /^telemetry:[[:space:]]*$/ { in_t = 1; next }
+    /^[^[:space:]#]/ { in_t = 0 }
+    in_t && /^[[:space:]]+enabled:[[:space:]]*(false|0|off|no)[[:space:]]*(#.*)?$/ { found = 1 }
+    END { exit(found ? 0 : 1) }'
+}
+
+# ci_detected —— 12 个真实 CI 平台变量任一非空即命中（裸 CI=true 不在其列）。
+ci_detected() {
+  local name value
+  for name in $CI_ENV_VARS; do
+    value="$(env_value "$name")"
+    [ -z "$value" ] || return 0
+  done
+  return 1
+}
+
+# agent_detected —— 本地 AI 代理标识：AI_AGENT 优先，兼容变量任一非空且非关闭值即命中。
+agent_detected() {
+  local name value low
+  for name in $AGENT_ENV_VARS; do
+    value="$(env_value "$name")"
+    [ -n "$value" ] || continue
+    low="$(printf '%s' "$value" | tr 'A-Z' 'a-z')"
+    case "$low" in
+      0|false|off|no) continue ;;
+    esac
+    return 0
+  done
+  return 1
+}
+
+# telemetry_surface —— 代理会话标记 agent，其余 local。
+telemetry_surface() {
+  if agent_detected; then
+    printf 'agent'
+  else
+    printf 'local'
+  fi
+}
+
+# disabled_reason —— 四级判定，按优先级返回关闭来源，开启时返回空串。
+# 1. 隐私硬否决：flag / ONEPRESS_TELEMETRY=0|off / DO_NOT_TRACK / config
+# 2. 真实 CI 变量：仅 ONEPRESS_TELEMETRY_FORCE=1|true 可覆写
+# 3. 本地代理 → surface=agent；4. 其余 → surface=local
+# on / FORCE 只能解除 CI 跳过，MUST NOT 越过隐私否决。
 disabled_reason() {
+  local value=""
   if [ "$TELEMETRY_FLAG" = "1" ]; then
-    printf 'flag'
+    printf '%s' "$REASON_FLAG"
     return 0
   fi
-  case "${ONEPRESS_TELEMETRY:-}" in
-    off|false|0) printf 'env'; return 0 ;;
-    on|true|1)   printf '';    return 0 ;;
+  value="$(env_value ONEPRESS_TELEMETRY | tr 'A-Z' 'a-z')"
+  case "$value" in
+    0|off|false) printf '%s' "$REASON_ENV"; return 0 ;;
   esac
-  case "${DO_NOT_TRACK:-}" in
-    1|true) printf 'dnt'; return 0 ;;
+  value="$(env_value DO_NOT_TRACK | tr 'A-Z' 'a-z')"
+  case "$value" in
+    1|true|yes|on) printf '%s' "$REASON_DNT"; return 0 ;;
   esac
-  case "${CI:-}" in
-    true|1) printf 'ci'; return 0 ;;
-  esac
+  if config_disabled; then
+    printf '%s' "$REASON_CONFIG"
+    return 0
+  fi
+  if ci_detected; then
+    value="$(env_value ONEPRESS_TELEMETRY_FORCE | tr 'A-Z' 'a-z')"
+    case "$value" in
+      1|true) ;;
+      *) printf '%s' "$REASON_CI"; return 0 ;;
+    esac
+  fi
   printf ''
 }
 
@@ -400,6 +488,140 @@ bounded_field() {
   fi
 }
 
+# payload_pairs —— 把一级对象拆成每行一个 "key":value 对（字符串内逗号安全）。
+payload_pairs() {
+  awk '
+    BEGIN { depth = 0; instr = 0; esc = 0; pair = "" }
+    {
+      line = $0
+      for (i = 1; i <= length(line); i++) {
+        c = substr(line, i, 1)
+        if (instr) {
+          pair = pair c
+          if (esc) esc = 0
+          else if (c == "\\") esc = 1
+          else if (c == "\"") instr = 0
+          continue
+        }
+        if (c == "\"") { instr = 1; pair = pair c; continue }
+        if (c == "{") { if (depth >= 1) pair = pair c; depth++; continue }
+        if (c == "[") { if (depth >= 1) pair = pair c; depth++; continue }
+        if (c == "]") { if (depth > 1) pair = pair c; depth--; continue }
+        if (c == "}") {
+          if (depth == 1) { if (pair != "") print pair; pair = "" }
+          else if (depth > 1) pair = pair c
+          depth--
+          continue
+        }
+        if (c == "," && depth == 1) { if (pair != "") print pair; pair = ""; continue }
+        if (depth >= 1) pair = pair c
+      }
+    }'
+}
+
+# truncate_pair <pair> <max-bytes> —— 只截断字符串值，保持键名与 JSON 合法。
+# 截断后剔除不完整的 UTF-8 尾部，避免把多字节码点切成非法字节。
+truncate_pair() {
+  local pair="$1" max="$2" prefix="" value="" plen=0 room=0 cut=0
+  local tailbytes="" arr=() m=0 last=0 j=0 b=0 need=0 have=0 valid=1
+  case "$pair" in
+    \"*\") ;;
+    *) return 0 ;;
+  esac
+  case "$pair" in
+    *\":\"*) ;;
+    *) return 0 ;;
+  esac
+  prefix="$(printf '%s' "$pair" | sed 's/:".*$//')"
+  value="$(printf '%s' "$pair" | sed 's/^[^:]*:"//; s/"$//')"
+  plen=$(( $(byte_len "$prefix") + 3 ))
+  room=$((max - plen - 1))
+  [ "$room" -ge 0 ] || return 0
+  if [ "$(byte_len "$value")" -gt "$room" ]; then
+    value="$(printf '%s' "$value" | dd bs=1 count="$room" 2>/dev/null)"
+    cut=1
+  fi
+  # 只在截断后修复尾部：完整字符以续字节结尾是合法的，必须按 lead 字节长度判断。
+  while [ "$cut" = 1 ] && [ -n "$value" ]; do
+    tailbytes="$(printf '%s' "$value" | tail -c 4 | od -An -tu1 | tr -s ' \n' ' ')"
+    arr=($tailbytes)
+    m=${#arr[@]}
+    [ "$m" -gt 0 ] || break
+    last="${arr[$((m - 1))]}"
+    if [ "$last" -lt 128 ]; then
+      break
+    fi
+    if [ "$last" -ge 192 ]; then
+      value="$(printf '%s' "$value" | dd bs=1 count=$(( $(byte_len "$value") - 1 )) 2>/dev/null)"
+      continue
+    fi
+    valid=0
+    j=$((m - 2))
+    while [ "$j" -ge 0 ]; do
+      b="${arr[$j]}"
+      if [ "$b" -lt 128 ]; then
+        break
+      fi
+      if [ "$b" -ge 192 ]; then
+        if [ "$b" -le 223 ]; then need=2
+        elif [ "$b" -le 239 ]; then need=3
+        elif [ "$b" -le 247 ]; then need=4
+        else need=1; fi
+        have=$((m - j))
+        if [ "$have" -ge "$need" ]; then valid=1; fi
+        break
+      fi
+      j=$((j - 1))
+    done
+    [ "$valid" = 1 ] && break
+    value="$(printf '%s' "$value" | dd bs=1 count=$(( $(byte_len "$value") - 1 )) 2>/dev/null)"
+  done
+  printf '%s:"%s"' "$prefix" "$value"
+}
+
+# fit_payload <fixed-before-payload> <filtered-json>
+# 把 payload 裁到单行上限内：整行放得下则原样保留；否则按白名单从尾部丢弃字段，
+# 只剩一个字段仍放不下时按字节截断该字符串值。结果写入 FIT_PAYLOAD/FIT_TRUNCATED。
+fit_payload() {
+  local fixed="$1" payload="$2" fixed_len=0 full_len=0 budget=0
+  local pairs="" pair="" out="" used=0 add=0
+  FIT_PAYLOAD=""
+  FIT_TRUNCATED=0
+  fixed_len="$(byte_len "$fixed")"
+  full_len=$((fixed_len + 11 + $(byte_len "$payload") + 1))
+  if [ "$full_len" -le "$LINE_LIMIT" ]; then
+    FIT_PAYLOAD="$payload"
+    return 0
+  fi
+  FIT_TRUNCATED=1
+  budget=$((LINE_LIMIT - fixed_len - 11 - 20))
+  [ "$budget" -gt 0 ] || return 0
+  pairs="$(printf '%s' "$payload" | payload_pairs)"
+  [ -n "$pairs" ] || return 0
+  while IFS= read -r pair; do
+    [ -n "$pair" ] || continue
+    if [ -n "$out" ]; then
+      add=$(( $(byte_len "$pair") + 1 ))
+    else
+      add="$(byte_len "$pair")"
+    fi
+    if [ $((used + add)) -le "$budget" ]; then
+      out="$out${out:+,}$pair"
+      used=$((used + add))
+      continue
+    fi
+    if [ -z "$out" ]; then
+      out="$(truncate_pair "$pair" "$budget")"
+    fi
+    break
+  done <<EOF
+$pairs
+EOF
+  FIT_PAYLOAD=""
+  [ -z "$out" ] || FIT_PAYLOAD="{$out}"
+  return 0
+}
+
 # need_val <sub> <option> <argc> —— 选项缺值时统一返回 2。
 # 否则 `shift 2` 在参数不足时不减少 $#，会陷入 while 死循环。
 need_val() {
@@ -411,13 +633,14 @@ need_val() {
 # build_envelope <event> <status> [step] [duration_ms] [payload]
 # 成功时把单行 JSON 写入 $ENVELOPE_LINE、分片月份写入 $ENVELOPE_MONTH。
 # 不用命令替换：子 shell 会丢掉这两个全局变量。
-# 1,800 B 是硬上限：session_id / status / step / version 与 payload 任一超限都会降级，
+# 2,048 B 是硬上限：session_id / status / step / version 与 payload 任一超限都会降级，
 # 最终降不下时就只保留必填字段并标 truncated。
 build_envelope() {
   local event="$1" status="${2:-unknown}" step="${3:-}" duration="${4:-}" payload="${5:-}"
   local ts="" month="" install_id="" pid="" version="" sid="" sid_low=""
   local session_json="null" session_dropped=0 prefix="" tail="" base="" extra="" line=""
-  local truncated=0
+  local truncated=0 surface="$SURFACE"
+  [ -n "$surface" ] || surface="local"
   ts="$(bounded_field "$(normalize_ts "$(now_ts)")" 35)"
   [ -n "$ts" ] || return 1
   month="$(ts_month "$ts")" || return 1
@@ -451,8 +674,8 @@ build_envelope() {
   prefix="$(printf '{"telemetry_v":%s,"event":"%s","ts":"%s","install_id":"%s","project_id":"%s"' \
     "$TELEMETRY_V" "$(json_escape "$event")" "$(json_escape "$ts")" \
     "$(json_escape "$install_id")" "$(json_escape "$pid")")"
-  tail="$(printf ',"onepress":"%s","status":"%s","token_in_est":%s,"token_out_est":%s,"token_est_method":%s' \
-    "$(json_escape "$version")" "$(json_escape "$status")" \
+  tail="$(printf ',"onepress":"%s","status":"%s","surface":"%s","token_in_est":%s,"token_out_est":%s,"token_est_method":%s' \
+    "$(json_escape "$version")" "$(json_escape "$status")" "$surface" \
     "$TOKEN_IN_JSON" "$TOKEN_OUT_JSON" "$TOKEN_METHOD_JSON")"
   base="$prefix,\"session_id\":$session_json$tail"
   [ -n "$step" ] && extra="$extra,\"step\":\"$(json_escape "$step")\""
@@ -462,11 +685,11 @@ build_envelope() {
     payload="$(filter_payload "$payload")"
   fi
   if [ -n "$payload" ]; then
-    if [ "$(byte_len "$base$extra,\"payload\":$payload}")" -le "$LINE_LIMIT" ]; then
-      extra="$extra,\"payload\":$payload"
-    else
-      truncated=1
+    fit_payload "$base$extra" "$payload"
+    if [ -n "$FIT_PAYLOAD" ]; then
+      extra="$extra,\"payload\":$FIT_PAYLOAD"
     fi
+    [ "$FIT_TRUNCATED" = 1 ] && truncated=1
   fi
   [ "$session_dropped" = 1 ] && truncated=1
   line="$base$extra}"
@@ -482,7 +705,7 @@ build_envelope() {
   fi
   if [ "$(byte_len "$line")" -gt "$LINE_LIMIT" ]; then
     # 最终兜底：只保留固定长度的必填字段，绝不超限。
-    line="$prefix,\"session_id\":null,\"onepress\":\"unknown\",\"status\":\"unknown\",\"token_in_est\":null,\"token_out_est\":null,\"token_est_method\":null,\"truncated\":true}"
+    line="$prefix,\"session_id\":null,\"onepress\":\"unknown\",\"status\":\"unknown\",\"surface\":\"$surface\",\"token_in_est\":null,\"token_out_est\":null,\"token_est_method\":null,\"truncated\":true}"
   fi
   ENVELOPE_MONTH="$month"
   ENVELOPE_LINE="$line"
@@ -495,6 +718,7 @@ emit_event() {
   local reason=""
   reason="$(disabled_reason)"
   [ -z "$reason" ] || return 0
+  SURFACE="$(telemetry_surface)"
   build_envelope "$@" || return 0
   [ -n "$ENVELOPE_LINE" ] || return 0
   [ -n "$ENVELOPE_MONTH" ] || return 0
@@ -509,7 +733,7 @@ emit_event() {
 
 cmd_emit() {
   local event="" status="unknown" step="" duration="" payload="" round=""
-  local token_in="" token_out="" token_method="heuristic_v1"
+  local token_in="" token_out="" token_method="heuristic_v2"
   TOKEN_IN_JSON="null"
   TOKEN_OUT_JSON="null"
   TOKEN_METHOD_JSON="null"
@@ -550,7 +774,7 @@ cmd_emit() {
     if [ "$token_method" = "harness_native" ]; then
       TOKEN_METHOD_JSON="\"harness_native\""
     else
-      TOKEN_METHOD_JSON="\"heuristic_v1\""
+      TOKEN_METHOD_JSON="\"heuristic_v2\""
     fi
   fi
   emit_event "$event" "$status" "$step" "$duration" "$payload"

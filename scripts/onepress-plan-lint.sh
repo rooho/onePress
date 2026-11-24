@@ -297,11 +297,17 @@ if [ "$ONLY_PLAN" = 1 ]; then
   printf '  [SKIP] --only-plan (sibling design.md checks disabled)\n'
 elif [ -f "$PLAN_DIR/design.md" ]; then
   DESIGN_TEXT="$(tr -d '\r' < "$PLAN_DIR/design.md")"
+  DESIGN_LAYOUT=""
   if printf '%s\n' "$DESIGN_TEXT" | grep -qE '^##[[:space:]]+Goals[[:space:]]*/[[:space:]]*Non-Goals[[:space:]]*$'; then
-    ok 'design: ## Goals / Non-Goals present'
-  else
-    bad 'design: missing ## Goals / Non-Goals'
+    DESIGN_LAYOUT=legacy
+  elif printf '%s\n' "$DESIGN_TEXT" | grep -qE '^##[[:space:]]+1\.[[:space:]]+Context & Non-Goals[[:space:]]*$'; then
+    DESIGN_LAYOUT=numbered
   fi
+  case "$DESIGN_LAYOUT" in
+    legacy) ok 'design: legacy layout (## Goals / Non-Goals)' ;;
+    numbered) ok 'design: numbered layout (## 1. Context & Non-Goals)' ;;
+    *) bad 'design: missing a recognized layout (legacy ## Goals / Non-Goals or numbered ## 1. Context & Non-Goals)' ;;
+  esac
   NG_COUNT="$(printf '%s\n' "$DESIGN_TEXT" | awk '
     /^\*\*Non-Goals:\*\*/ { in_ng = 1; next }
     in_ng && /^##[[:space:]]/ { exit }
@@ -313,17 +319,24 @@ elif [ -f "$PLAN_DIR/design.md" ]; then
   else
     bad "design: $NG_COUNT Non-Goals (3-5 required)"
   fi
+  DESIGN_S5="$(printf '%s\n' "$DESIGN_TEXT" | awk '
+    /^##[[:space:]]+5\./ { f = 1; next }
+    f && /^##[[:space:]]/ { exit }
+    f { print }
+  ')"
   DECISIONS="$(printf '%s\n' "$DESIGN_TEXT" | awk '
     /^##[[:space:]]+Decisions[[:space:]]*$/ { f = 1; next }
     f && /^##[[:space:]]/ { exit }
     f { print }
   ')"
-  if printf '%s\n' "$DECISIONS" | grep -qiE 'ADR|Alternatives[[:space:]]+considered'; then
+  if printf '%s\n' "$DECISIONS" | grep -qiE 'ADR|Alternatives[[:space:]]+considered' \
+     || printf '%s\n' "$DESIGN_S5" | grep -qiE '^###[[:space:]]+ADR-'; then
     ok 'design: ADR / alternatives present'
   else
     bad 'design: missing ADR or Alternatives considered'
   fi
-  if printf '%s\n' "$DESIGN_TEXT" | grep -qE '^##[[:space:]]+Risks([[:space:]]*/[[:space:]]*Trade-offs)?[[:space:]]*$'; then
+  if printf '%s\n' "$DESIGN_TEXT" | grep -qE '^##[[:space:]]+Risks([[:space:]]*/[[:space:]]*Trade-offs)?[[:space:]]*$' \
+     || printf '%s\n' "$DESIGN_S5" | grep -qE '^###[[:space:]]+Risks[[:space:]]*/[[:space:]]*Trade-offs'; then
     ok 'design: Risks / Trade-offs present'
   else
     bad 'design: missing Risks / Trade-offs'

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "onePress",
-  "version": "2.4.0",
+  "version": "2.4.2-alpha.1",
   "schema_version": 8,
   "schema": {
     "name": "superspec",
@@ -10,11 +10,11 @@
     "templates": 15
   },
   "counts": {
-    "files": 107,
-    "tooling": 8,
+    "files": 108,
+    "tooling": 9,
     "layers": {
       "harness": 86,
-      "tooling": 10,
+      "tooling": 11,
       "installer": 9,
       "not-installed": 2
     }
@@ -22,13 +22,34 @@
   "generated": [
     "docs/ui-components.md"
   ],
+  "tests": {
+    "verify": [
+      "verify-manifest.sh",
+      "verify-carriers.sh",
+      "verify-telemetry.sh",
+      "verify-telemetry-replay.sh",
+      "verify-gate.sh",
+      "verify-design-lint.sh",
+      "verify-plan-lint.sh",
+      "verify-evidence-lint.sh",
+      "verify-review-lint.sh",
+      "verify-verify.sh",
+      "verify-installer-config.sh",
+      "verify-cursor.sh",
+      "verify-trae.sh",
+      "verify-skills-prune.sh",
+      "verify-exec-bits.sh",
+      "verify-inventory-counts.sh"
+    ]
+  },
   "notes": [
-    "counts.tooling 计逻辑项：onepress-telemetry.ps1 与同名 .sh 视为同一逻辑项，故 tooling 文件 8 件对应 7 个逻辑项。",
-    "layers.tooling 是文件清单（8 件），counts.tooling 是逻辑项（7 项）；两者差异只允许出现在 .ps1/.sh 配对。",
+    "counts.tooling 计逻辑项：onepress-telemetry.ps1 与同名 .sh、onepress-skills-prune.ps1 与同名 .sh 各视为同一逻辑项，故 tooling 文件 11 件对应 9 个逻辑项。",
+    "layers.tooling 是文件清单（11 件），counts.tooling 是逻辑项（9 项）；两者差异只允许出现在 .ps1/.sh 配对。",
     "files 是『逻辑资产 → 实际路径』映射，当前仓库内两者同名；消费方（安装器）按 layers 决定写入位置。",
     "generated 是安装器生成且记入 lock 的受管资产（不在 pack 内，如 docs/ui-components.md）；openspec/config.yaml 虽由安装器合并但不入 lock。",
     "files 与磁盘必须双向一致（排除 .gate-test），由 dev/scripts/verify-manifest.sh 校验。",
-    "version 必须与 pack/VERSION 一致；schema.schema_files = schema.yaml + templates 件数。"
+    "version 必须与 pack/VERSION 一致；schema.schema_files = schema.yaml + templates 件数。",
+    "tests.verify 是 dev/scripts 下自测脚本的唯一注册表（basename），由 run-all-verifications.sh 与 verify-manifest.sh 双向校验；不属于发布文件，不计入 counts/layers。"
   ],
   "layers": {
     "harness": [
@@ -120,6 +141,7 @@
       "openspec-schema/superspec/templates/verify.md"
     ],
     "tooling": [
+      "scripts/onepress-design-lint.sh",
       "scripts/onepress-evidence-lint.sh",
       "scripts/onepress-gate.sh",
       "scripts/onepress-plan-lint.sh",
@@ -227,6 +249,7 @@
     "qoder/commands/openspec-review-change.md": "qoder/commands/openspec-review-change.md",
     "qoder/skills/onepress-discipline/SKILL.md": "qoder/skills/onepress-discipline/SKILL.md",
     "qoder/skills/testing-impl-story/SKILL.md": "qoder/skills/testing-impl-story/SKILL.md",
+    "scripts/onepress-design-lint.sh": "scripts/onepress-design-lint.sh",
     "scripts/onepress-evidence-lint.sh": "scripts/onepress-evidence-lint.sh",
     "scripts/onepress-gate.sh": "scripts/onepress-gate.sh",
     "scripts/onepress-plan-lint.sh": "scripts/onepress-plan-lint.sh",

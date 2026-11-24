@@ -7,7 +7,7 @@ onePress targets teams with **no dedicated designer**, where developers drive th
 1. **Design by guesswork** → a four-layer UI foundation (knowledge baseline / seven-section contract / clickable sandbox / component registry) plus a default stack (React + Tailwind + shadcn) turns design into auditable artifacts. Foundation and stack: **§2**. Can it design UI on its own: **§2.3**. The full UI path: **§2.4**.
 2. **Delivery by vibes** → a single-file `sandbox-preview.html` locks colour, type, density and motion — with four-state and Light/Dark toggles — before any production component is written.
 3. **Quality by willpower** → eight UI gates (token purity + WCAG contrast + anti-patterns + touch targets + a11y + pure-logic state tests + human checks) executed by `scripts/onepress-gate.sh`; the plan stage is checked by `scripts/onepress-plan-lint.sh` (plan + design + tasks); the execution stage enforces TDD, root-cause debugging and fresh evidence; verification requires `verification-evidence.md` with a cold-context code review, checked by `scripts/onepress-evidence-lint.sh`.
-4. **Black-box runs** → `scripts/onepress-telemetry.sh` writes local-only JSONL events (install / gate / evidence / verify / step) under `~/.onepress/telemetry/`, with a four-level opt-out (`--no-telemetry` > `ONEPRESS_TELEMETRY=off` > `DO_NOT_TRACK=1` > `CI`), a 1,800 B per-line cap, a payload allow-list and zero network access. `status`, `show --last N`, `report` and `export --format otlp-json` all run offline. M1 installs **no hooks**.
+4. **Black-box runs** → `scripts/onepress-telemetry.sh` writes local-only JSONL events (install / gate / evidence / verify / step) under `~/.onepress/telemetry/`, with privacy-first opt-out (privacy denials always win; real CI platforms are skipped unless `ONEPRESS_TELEMETRY_FORCE=1`; local AI agents are recorded even when `CI=true`), a 2,048 B per-line cap, a payload allow-list and zero network access. `status`, `show --last N`, `report` and `export --format otlp-json` all run offline. M1 installs **no hooks**.
 
 First-class support for four harnesses: `.qoder/`, `.opencode/`, `.trae/` and `.cursor/`. Zero runtime dependencies — any model with file read/write access can install it.
 
@@ -450,6 +450,7 @@ onePress/                    # release pack root (generated from studio/pack/)
 ├── scripts/                # Pack-side scripts
 │   ├── onepress-gate.sh    # Gates 0/0.5/2/4/5/6/7 AUTO + MANUAL 1/3/8 (installed)
 │   ├── onepress-plan-lint.sh  # plan + design + tasks structural lint (installed)
+│   ├── onepress-design-lint.sh  # design.md §0-§6 contract + D-01..D-10 (installed)
 │   ├── onepress-evidence-lint.sh  # verification-evidence lint (installed)
 │   ├── onepress-review-lint.sh  # review.md receipt + contract hash lint (installed)
 │   ├── onepress-verify.sh  # Evidence Map orchestration + --scope/--range/--churn (installed)
@@ -460,7 +461,7 @@ onePress/                    # release pack root (generated from studio/pack/)
 └── openspec-schema/superspec/   # Schema installed into target repos (16 files, incl. templates/ui-spec.md + review.md + review-ledger.md + review-rubric.md + verification.md + code-reviewer.md)
 ```
 
-> Tooling logical items count **8** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written.
+> Tooling logical items count **9** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written.
 
 > `blueprint/` (iteration blueprints) and `openspec/` (this toolkit's own spec workspace) live in the **studio repo**, never in this release pack. The release pack is generated from `studio/pack/`.
 
