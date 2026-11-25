@@ -56,6 +56,8 @@ onePress 面向"没有专职设计师、由程序员主导"的团队，解决四
 
 > 实测：`openspec init` 在 `config.yaml` 已存在时**不会覆盖它**，所以"先对齐配置、再 init、再挂载"的顺序是安全的；`-NoInit` / `--no-init` 可关闭自动 init。
 
+> 遥测可关闭：安装时加 `--no-telemetry`（bash）/ `-NoTelemetry`（PowerShell）即可跳过安装器的 `install.start` / `install.finish` 事件；该开关只影响本次安装，目标仓库运行时工具仍按各自的遥测设置执行（`onepress-telemetry.sh status` 可查当前生效状态）。
+
 只下载了脚本、没有模板包？脚本会自动浅克隆：
 
 ```powershell

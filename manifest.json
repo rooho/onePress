@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "onePress",
-  "version": "2.4.2-alpha.2",
+  "version": "2.4.2-alpha.3",
   "schema_version": 8,
   "schema": {
     "name": "superspec",

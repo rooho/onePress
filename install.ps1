@@ -13,6 +13,7 @@
         .\install.ps1 -Harness trae,cursor   # 只装 Trae + Cursor
         .\install.ps1 -Target D:\repo        # 指定目标仓库（默认当前目录）
         .\install.ps1 -DryRun                # 只打印计划，不落盘
+        .\install.ps1 -NoTelemetry           # 跳过安装器遥测（install.start/install.finish）
         .\install.ps1 -UiUxProMax install    # 可选 ui-ux-pro-max 增强层（默认 skip）
 
     源不是本地包时（例如只想下载脚本），脚本会自动浅克隆：
@@ -35,6 +36,9 @@
 
 .PARAMETER Yes
     无人值守：harness 无法探测时直接失败而不是交互询问。
+
+.PARAMETER NoTelemetry
+    跳过安装器遥测：本次调用不产生任何遥测事件；同时导出 ONEPRESS_TELEMETRY=off 供子进程继承。
 #>
 [CmdletBinding()]
 param(
@@ -57,10 +61,14 @@ param(
 
     [switch]$Yes,
 
-    [switch]$NoInit
+    [switch]$NoInit,
+
+    [switch]$NoTelemetry
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($NoTelemetry) { $env:ONEPRESS_TELEMETRY = 'off' }
 
 $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $script:Written = New-Object System.Collections.ArrayList

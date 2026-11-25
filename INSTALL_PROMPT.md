@@ -17,7 +17,7 @@
 <pack-root>/install.sh --target <target-repo-root> --harness <qoder|opencode|trae|cursor|both|all|逗号组合> [--ui-ux-pro-max <install|skip>]
 ```
 
-可选参数 `--ui-ux-pro-max` / `-UiUxProMax` 只接受 `install | skip`，默认 `skip`；`skip` MUST NOT 发起网络请求，`install` 失败降级为 `SKIP (<原因>)` 且不改变安装结论。
+可选参数 `--ui-ux-pro-max` / `-UiUxProMax` 只接受 `install | skip`，默认 `skip`；`skip` MUST NOT 发起网络请求，`install` 失败降级为 `SKIP (<原因>)` 且不改变安装结论。`--no-telemetry` / `-NoTelemetry` 只影响本次安装，跳过 `install.start` / `install.finish` 事件，MUST NOT 改变目标仓库的运行时遥测配置。
 
 它会在数秒内完成 ①~⑤ 的全部工作（探测 / 清理 / 写入 / config 对齐 / skills 初始化 / 挂载 / lock / 自检），退出码 `0` 即成功。写入与 `onePress.lock.files` 均由包内 `install-plan.tsv` 派生，件数以 `manifest.json` 为唯一真相源。把它的报告原样转述给用户即可，不要重复校验。
 
@@ -263,7 +263,7 @@ rules:
 
 ```json
 {
-  "version": "2.4.2-alpha.2",
+  "version": "2.4.2-alpha.3",
   "installedAt": "2026-11-16T00:00:00Z",
   "harnesses": {
     "qoder": true,

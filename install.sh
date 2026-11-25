@@ -10,13 +10,14 @@
 #   ./install.sh --harness trae,cursor  # install Trae + Cursor only
 #   ./install.sh --target ~/repo     # explicit target repo
 #   ./install.sh --dry-run           # print the plan, write nothing
+#   ./install.sh --no-telemetry      # skip installer telemetry (install.start/install.finish)
 #   ./install.sh --ui-ux-pro-max install  # optional ui-ux-pro-max layer (default: skip)
 #
 # When the source is not a local pack (e.g. script downloaded on its own):
 #   ./install.sh --source "" --repo https://github.com/rooho/onePress.git --ref main
 set -eo pipefail
 
-# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.4.2-alpha.2
+# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.4.2-alpha.3
 HARNESS="auto"
 SOURCE=""
 TARGET=""
@@ -25,6 +26,7 @@ REF="main"
 DRY_RUN=0
 ASSUME_YES=0
 NO_INIT=0
+NO_TELEMETRY=0
 RECONCILE_LOCK=0
 UI_UX_PRO_MAX="skip"
 TEMP_ROOT=""
@@ -79,6 +81,7 @@ FAILURES=""
 telemetry_emit() {
   local event="$1" status="$2" payload="${3:-}"
   [ "$DRY_RUN" = 1 ] && return 0
+  [ "$NO_TELEMETRY" = 1 ] && return 0
   [ -f "$PACK_ROOT/scripts/onepress-telemetry.sh" ] || return 0
   if [ -n "$payload" ]; then
     bash "$PACK_ROOT/scripts/onepress-telemetry.sh" emit "$event" \
@@ -93,7 +96,7 @@ PROTECTED=""
 MOUNT_SKIPPED=""
 
 usage() {
-  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # ---------------------------------------------------------------- output
@@ -1156,6 +1159,7 @@ while [ $# -gt 0 ]; do
       shift 2 ;;
     --yes|-y) ASSUME_YES=1; shift ;;
     --no-init) NO_INIT=1; shift ;;
+    --no-telemetry) NO_TELEMETRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "未知参数：$1（--help 查看用法）" ;;
   esac
