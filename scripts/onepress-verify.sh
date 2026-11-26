@@ -68,8 +68,10 @@ _telemetry_on_exit() {
   local rc=$?
   local status=pass
   [ "$rc" -eq 0 ] || status=fail
+  local -a change_arg=()
+  [ -n "${CHANGE:-}" ] && change_arg=(--change "${CHANGE##*/}")
   bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit verify.finish \
-    --status "$status" --duration-ms "$((SECONDS * 1000))" >/dev/null 2>&1 || true
+    --status "$status" "${change_arg[@]}" --duration-ms "$((SECONDS * 1000))" >/dev/null 2>&1 || true
 }
 trap _telemetry_on_exit EXIT
 
@@ -147,11 +149,17 @@ if [ "$MODE" = "churn" ]; then
       }
     }' | sort)"
   if [ -n "$hot" ]; then
+    hot_count="$(printf '%s\n' "$hot" | grep -c . || true)"
+    bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit churn.finish \
+      --status fail --change "${CHANGE##*/}" \
+      --payload "{\"failed\":${hot_count:-0}}" >/dev/null 2>&1 || true
     while IFS=$'\t' read -r f n rounds; do
       err "churn: $f appears in $n rounds ($rounds); stop patching and rewrite the module with a boundary matrix"
     done <<< "$hot"
     exit 1
   fi
+  bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit churn.finish \
+    --status pass --change "${CHANGE##*/}" --payload '{"failed":0}' >/dev/null 2>&1 || true
   printf 'churn: no file reaches 3 rounds\n'
   exit 0
 fi

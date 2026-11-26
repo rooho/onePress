@@ -38,15 +38,31 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# 遥测埋点：任何退出路径都写 1 条事件；失败静默，不改变退出码。
+# 遥测埋点：任何退出路径都写 1 条 step.finish；有 change 目录时再写 1 条 review.round。
 _telemetry_on_exit() {
   local rc=$?
   local status=pass
   [ "$rc" -eq 0 ] || status=fail
+  local change_arg=()
+  [ -n "${DIR:-}" ] && change_arg=(--change "$(basename "$DIR")")
   bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit step.finish \
-    --status "$status" --step review-lint \
+    --status "$status" --step review-lint "${change_arg[@]}" \
     --duration-ms "$((SECONDS * 1000))" \
     --payload "{\"failed\":${FAILURES:-0}}" >/dev/null 2>&1 || true
+
+  [ -n "${DIR:-}" ] || return 0
+  local name="" round=""
+  name="$(basename "$DIR")"
+  round="${LATEST_ROUND:-}"
+  round="${round##*/round-}"
+  round="${round%.md}"
+  case "$round" in
+    ''|*[!0-9]*) round="" ;;
+  esac
+  local -a args=(emit review.round --status "$status" --change "$name"
+    --payload "{\"failed\":${FAILURES:-0}}")
+  [ -n "$round" ] && args+=(--round "$round")
+  bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" "${args[@]}" >/dev/null 2>&1 || true
 }
 trap _telemetry_on_exit EXIT
 

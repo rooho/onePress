@@ -72,6 +72,24 @@ evidence_round() {
   printf '%s' "$round"
 }
 
+# tdd_counts <apply.md> —— 按任务块统计 passed/failed/skipped。
+# 含 RED+GREEN 记 passed；只有 GREEN 无 RED 记 failed；TDD: N/A 记 skipped。
+tdd_counts() {
+  [ -f "$1" ] || return 0
+  awk '
+    function flush() {
+      if (block == "") return
+      if (block ~ /TDD:[ ]*N\/A/) skipped++
+      else if (block ~ /RED:/ && block ~ /GREEN:/) passed++
+      else if (block ~ /GREEN:/) failed++
+      block = ""
+    }
+    /^- \[[ x]\] [0-9]/ { flush(); block = $0; next }
+    { if (block != "") block = block "\n" $0 }
+    END { flush(); printf "%d %d %d\n", passed + 0, failed + 0, skipped + 0 }
+  ' "$1" 2>/dev/null
+}
+
 # 遥测埋点：任何退出路径都写 1 条事件；失败静默，不改变退出码。
 _telemetry_on_exit() {
   local rc=$?
@@ -81,8 +99,26 @@ _telemetry_on_exit() {
   round="$(evidence_round)"
   local -a args=(emit evidence.finish --status "$status" --duration-ms "$((SECONDS * 1000))")
   [ -n "$round" ] && args+=(--round "$round")
+  [ -n "${CHANGE_DIR:-}" ] && args+=(--change "$(basename "$CHANGE_DIR")")
   args+=(--payload "{\"passed\":${PASS:-0},\"failed\":${FAIL:-0}}")
   bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" "${args[@]}" >/dev/null 2>&1 || true
+
+  # apply.md 缺失时不发 tdd.finish（无 TDD 记录不等于覆盖率 0）。
+  local apply=""
+  [ -n "${CHANGE_DIR:-}" ] && apply="$CHANGE_DIR/apply.md"
+  [ -f "$apply" ] || return 0
+  local counts="" passed=0 failed=0 skipped=0 tdd_status=pass
+  counts="$(tdd_counts "$apply")"
+  if [ -n "$counts" ]; then
+    read -r passed failed skipped <<EOF
+$counts
+EOF
+  fi
+  [ "${failed:-0}" -gt 0 ] && tdd_status=fail
+  local -a targs=(emit tdd.finish --status "$tdd_status" --change "$(basename "$CHANGE_DIR")"
+    --payload "{\"passed\":${passed:-0},\"failed\":${failed:-0},\"skipped\":${skipped:-0}}")
+  [ -n "$round" ] && targs+=(--round "$round")
+  bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" "${targs[@]}" >/dev/null 2>&1 || true
 }
 trap _telemetry_on_exit EXIT
 

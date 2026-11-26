@@ -19,3 +19,14 @@ description: "onePress 用户入口：/op-finish 转发到 /openspec-finish-chan
 4. 未知或大小写/拼写不完全匹配的入口 MUST NOT 猜测意图，MUST NOT 落到任何默认工作流。
 5. 上游流程的步骤、验收项与红线一律以目标为准，本文件不重复其内容。
 6. 组合收尾只在开始时确认一次；证据 `Critical/Important > 0` 或 verify `FAIL` 时短路回到 apply。
+
+## 收尾遥测（不改写上游流程）
+
+上游 finalize 与 archive 完成后，各补记一条遥测；失败静默，不影响收尾结果，也不得改变上游退出码。
+
+```bash
+bash scripts/onepress-telemetry.sh emit finalize.finish --status pass --change <change-name> || true
+bash scripts/onepress-telemetry.sh emit archive.finish --status pass --change <change-name> || true
+```
+
+任一步失败时，把对应命令的 `--status` 改为 `fail`。

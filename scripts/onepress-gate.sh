@@ -71,14 +71,57 @@ fi
 [ -n "$CHANGE_DIR" ] || { [ -n "$UI_SPEC" ] && CHANGE_DIR="$(dirname "$UI_SPEC")"; }
 
 hr() { [ "$QUIET" = 1 ] || printf '\n== %s\n' "$1"; }
-pass() { printf '  [PASS]   %s\n' "$1"; }
-fail() { printf '  [FAIL]   %s\n' "$1"; FAIL_COUNT=$((FAIL_COUNT + 1)); }
-skip_na() { printf '  [SKIP(not-applicable)] %s\n' "$1"; }
-skip_nc() { printf '  [SKIP(no-coverage)]   %s\n' "$1"; FAIL_COUNT=$((FAIL_COUNT + 1)); }
+pass() { printf '  [PASS]   %s\n' "$1"; [ -n "$GATE_ID" ] && record_gate "$GATE_ID" pass; }
+fail() { printf '  [FAIL]   %s\n' "$1"; FAIL_COUNT=$((FAIL_COUNT + 1)); [ -n "$GATE_ID" ] && record_gate "$GATE_ID" fail; }
+skip_na() { printf '  [SKIP(not-applicable)] %s\n' "$1"; [ -n "$GATE_ID" ] && record_gate "$GATE_ID" skip; }
+skip_nc() { printf '  [SKIP(no-coverage)]   %s\n' "$1"; FAIL_COUNT=$((FAIL_COUNT + 1)); [ -n "$GATE_ID" ] && record_gate "$GATE_ID" fail; }
 # Legacy name kept for not-applicable sites; new code must call skip_na / skip_nc.
 skip() { skip_na "$1"; }
 manual() { printf '  [MANUAL] %s\n' "$1"; }
 note() { NOTE_COUNT=$((NOTE_COUNT + 1)); [ "$QUIET" = 1 ] || printf '           %s\n' "$1"; }
+
+# ---------- 逐门禁结果表（gate.result） ----------
+# 门禁函数进入时设置 GATE_ID，pass/fail/skip* 把最坏结果记入临时表；
+# finish 按 0 / 0.5 / 1–8 补齐未执行项为 skip 后逐条发射。
+GATE_ID=""
+GATE_TABLE=""
+GATE_ORDER="0 0.5 1 2 3 4 5 6 7 8"
+# 早退路径也要清理临时结果表。
+trap 'if [ -n "${GATE_TABLE:-}" ]; then rm -f "$GATE_TABLE"; fi' EXIT
+
+gate_status_rank() {
+  case "$1" in
+    fail) printf 3 ;;
+    pass) printf 2 ;;
+    *)    printf 1 ;;
+  esac
+}
+
+record_gate() {
+  local id="$1" status="$2" prev="" tmp=""
+  if [ -z "$GATE_TABLE" ]; then
+    GATE_TABLE="$(mktemp "${TMPDIR:-/tmp}/onepress-gate.XXXXXX" 2>/dev/null)" || true
+  fi
+  [ -n "$GATE_TABLE" ] || return 0
+  prev="$(awk -v id="$id" '$1 == id { print $2; exit }' "$GATE_TABLE" 2>/dev/null)"
+  if [ -n "$prev" ] && [ "$(gate_status_rank "$prev")" -ge "$(gate_status_rank "$status")" ]; then
+    return 0
+  fi
+  tmp="$GATE_TABLE.$$"
+  if awk -v id="$id" '$1 != id' "$GATE_TABLE" > "$tmp" 2>/dev/null; then
+    mv "$tmp" "$GATE_TABLE"
+  fi
+  printf '%s %s\n' "$id" "$status" >> "$GATE_TABLE"
+}
+
+# 变更归属：目录 basename（change 契约不接受路径）。
+gate_change_name() {
+  local cdir=""
+  cdir="$(change_dir_abs)"
+  cdir="${cdir%/}"
+  [ -n "$cdir" ] || return 0
+  printf '%s' "${cdir##*/}"
+}
 
 # ---------- 文件集合 ----------
 
@@ -138,6 +181,7 @@ existing_files() {
 # ---------- 门禁 0：契约存在性 ----------
 
 gate0() {
+  GATE_ID=0
   hr '门禁 0：契约存在性（AUTO）'
   local proposal="" line="" ui=""
   if [ -n "$CHANGE_DIR" ] && [ -f "$CHANGE_DIR/proposal.md" ]; then
@@ -217,6 +261,7 @@ meta_tracks_has_ui() {
 }
 
 gate05() {
+  GATE_ID=0.5
   hr '门禁 0.5：编码前评审锁定（AUTO，按 tier）'
   if [ -z "$CHANGE_DIR" ]; then
     skip '未提供 --change，无法判定 tier'
@@ -309,6 +354,7 @@ scan_rule() {
 }
 
 gate2a() {
+  GATE_ID=2
   hr '门禁 2a：Token 纯净度（AUTO，行级近似）'
   if [ "${#FILE_LIST[@]}" -eq 0 ]; then
     skip '无 .tsx/.vue 变更文件'
@@ -355,6 +401,7 @@ css_var() {
 }
 
 gate2b() {
+  GATE_ID=2
   hr '门禁 2b：Light/Dark 对比度（AUTO，WCAG 相对亮度）'
   local css="" f
   while IFS= read -r f; do
@@ -391,6 +438,7 @@ gate2b() {
 # ---------- 门禁 4：纯逻辑状态机单测 ----------
 
 gate4() {
+  GATE_ID=4
   hr '门禁 4：状态机单测（AUTO）'
   local rtl
   rtl="$(grep -rlE "from ['\"]@testing-library/react|render\\(" \
@@ -444,6 +492,7 @@ gate4() {
 # ---------- 门禁 5：A11y ----------
 
 gate5() {
+  GATE_ID=5
   hr '门禁 5：A11y CRITICAL（AUTO，启发式）'
   if [ "${#FILE_LIST[@]}" -eq 0 ]; then skip '无变更文件'; return; fi
   local f problems=0
@@ -469,6 +518,7 @@ gate5() {
 # ---------- 门禁 6：热区与微动效 ----------
 
 gate6() {
+  GATE_ID=6
   hr '门禁 6：热区与微交互（AUTO，启发式）'
   if [ "${#FILE_LIST[@]}" -eq 0 ]; then skip '无变更文件'; return; fi
   local f problems=0 durations bad
@@ -497,6 +547,7 @@ gate6() {
 # ---------- 门禁 7：反模式 ----------
 
 gate7() {
+  GATE_ID=7
   hr '门禁 7：反模式清零（AUTO）'
   if [ "${#FILE_LIST[@]}" -eq 0 ]; then skip '无变更文件'; return; fi
   local emoji problems=0 f
@@ -558,11 +609,26 @@ fi
 
 # finish —— 统一输出结论并写遥测；失败静默，不改变退出码。
 finish() {
+  local gid="" gstatus="" cname=""
   _TELEMETRY_STATUS=pass
   if [ "$FAIL_COUNT" -gt 0 ]; then _TELEMETRY_STATUS=fail; fi
+  cname="$(gate_change_name)"
   bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit gate.finish \
-    --status "$_TELEMETRY_STATUS" --duration-ms "$((SECONDS * 1000))" \
+    --status "$_TELEMETRY_STATUS" --change "$cname" \
+    --duration-ms "$((SECONDS * 1000))" \
     --payload "{\"failed\":$FAIL_COUNT}" >/dev/null 2>&1 || true
+
+  for gid in $GATE_ORDER; do
+    gstatus=""
+    if [ -n "$GATE_TABLE" ] && [ -f "$GATE_TABLE" ]; then
+      gstatus="$(awk -v id="$gid" '$1 == id { print $2; exit }' "$GATE_TABLE" 2>/dev/null)"
+    fi
+    [ -n "$gstatus" ] || gstatus=skip
+    bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit gate.result \
+      --status "$gstatus" --change "$cname" \
+      --payload "{\"gate\":\"$gid\"}" >/dev/null 2>&1 || true
+  done
+  [ -n "$GATE_TABLE" ] && rm -f "$GATE_TABLE"
 
   if [ "$FAIL_COUNT" -gt 0 ]; then
     printf '  FAIL（%d 项失败，%d 条提示）\n' "$FAIL_COUNT" "$NOTE_COUNT"

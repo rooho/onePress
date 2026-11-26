@@ -3,7 +3,7 @@ onepress-telemetry.ps1 — onePress 本地遥测（Windows 对等实现）
 
   pwsh -File scripts/onepress-telemetry.ps1 emit <event> [-Status pass|fail]
        [-Step name] [-DurationMs n] [-Payload json] [-TokenIn text] [-TokenOut text]
-       [-TokenMethod heuristic_v2|harness_native] [-Round n] [-NoTelemetry]
+       [-TokenMethod heuristic_v2|harness_native] [-Change name] [-Round n] [-NoTelemetry]
   pwsh -File scripts/onepress-telemetry.ps1 status [-NoTelemetry]
   pwsh -File scripts/onepress-telemetry.ps1 show [-Last n]
 
@@ -21,6 +21,7 @@ param(
   [string]$TokenIn = '',
   [string]$TokenOut = '',
   [string]$TokenMethod = 'heuristic_v2',
+  [string]$Change = '',
   [int]$Round = -1,
   [int]$Last = 20,
   [switch]$NoTelemetry
@@ -62,8 +63,9 @@ $AllowedPayloadKeys = @(
 
 # 稳定事件目录（M1）：未知事件名必须拒绝。
 $EventCatalog = @(
-  'install.start', 'install.finish', 'gate.finish', 'evidence.finish',
-  'verify.finish', 'step.start', 'step.finish'
+  'install.start', 'install.finish', 'gate.finish', 'gate.result', 'evidence.finish',
+  'verify.finish', 'review.round', 'churn.finish', 'tdd.finish',
+  'finalize.finish', 'archive.finish', 'step.start', 'step.finish'
 )
 
 function Get-EnvValue {
@@ -284,6 +286,19 @@ function New-Envelope {
   if ([Text.Encoding]::UTF8.GetByteCount($installId) -gt 64 -or -not (Test-SafePayloadString -Value $installId)) { $installId = 'unknown' }
   $projectId = Get-ProjectId
   $surface = Get-TelemetrySurface
+  # 变更归属：与 sh 侧共享同一契约 ^[a-z0-9][a-z0-9-]{0,95}$；
+  # -Change 优先，环境变量 ONEPRESS_CHANGE 兜底；非法值丢弃并标 truncated。
+  $changeValue = $Change
+  if (-not $changeValue) { $changeValue = $env:ONEPRESS_CHANGE }
+  $changeDropped = $false
+  if ($changeValue) {
+    if ($changeValue -cmatch '^[a-z0-9][a-z0-9-]{0,95}$') {
+      $changeValue = Remove-ControlChars $changeValue
+    } else {
+      $changeDropped = $true
+      $changeValue = ''
+    }
+  }
   $payloadObject = Get-FilteredPayload -Json $Payload
   $payloadKeys = @()
   if ($null -ne $payloadObject) { $payloadKeys = @($payloadObject.Keys) }
@@ -312,6 +327,7 @@ function New-Envelope {
       ts               = $ts
       install_id       = (Remove-ControlChars $installId)
       project_id       = (Remove-ControlChars $projectId)
+      source           = 'live'
       session_id       = $(if ($WithSession) { Remove-ControlChars $sessionValue } else { $null })
       onepress         = (Remove-ControlChars $version)
       status           = (Remove-ControlChars $status)
@@ -321,6 +337,7 @@ function New-Envelope {
       token_est_method = $tokenMethodJson
     }
     if ($step) { $envelope['step'] = (Remove-ControlChars $step) }
+    if ($changeValue) { $envelope['change'] = $changeValue }
     if ($DurationMs -ge 0) { $envelope['duration_ms'] = $DurationMs }
     if ($Round -ge 0) { $envelope['round'] = $Round }
     if ($PayloadCount -gt 0) {
@@ -339,7 +356,7 @@ function New-Envelope {
 
   $hasSession = $null -ne $sessionValue
   $payloadCount = $payloadKeys.Count
-  $line = & $build $hasSession $payloadCount $sessionDropped
+  $line = & $build $hasSession $payloadCount ($sessionDropped -or $changeDropped)
   if ([Text.Encoding]::UTF8.GetByteCount($line) -gt $LineLimit) {
     # 按白名单从尾部丢弃 payload 字段，但保留首个字段待下一步按字节截断。
     while ($payloadCount -gt 1) {
@@ -371,7 +388,7 @@ function New-Envelope {
     $line = & $build $false 0 $true
   }
   if ([Text.Encoding]::UTF8.GetByteCount($line) -gt $LineLimit) {
-    $line = '{"telemetry_v":' + $TelemetryV + ',"event":"unknown","ts":"1970-01-01T00:00:00+00:00","install_id":"unknown","project_id":"unknown","session_id":null,"onepress":"unknown","status":"unknown","surface":"' + $surface + '","token_in_est":null,"token_out_est":null,"token_est_method":null,"truncated":true}'
+    $line = '{"telemetry_v":' + $TelemetryV + ',"event":"unknown","ts":"1970-01-01T00:00:00+00:00","install_id":"unknown","project_id":"unknown","source":"live","session_id":null,"onepress":"unknown","status":"unknown","surface":"' + $surface + '","token_in_est":null,"token_out_est":null,"token_est_method":null,"truncated":true}'
   }
   return @{ Line = $line; Month = $month }
 }

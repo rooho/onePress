@@ -67,8 +67,10 @@ _telemetry_on_exit() {
   local rc=$?
   local status=pass
   [ "$rc" -eq 0 ] || status=fail
+  local -a change_arg=()
+  [ -n "${CHANGE_DIR:-}" ] && change_arg=(--change "$(basename "$CHANGE_DIR")")
   bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit step.finish \
-    --status "$status" --step plan-lint \
+    --status "$status" --step plan-lint "${change_arg[@]}" \
     --duration-ms "$((SECONDS * 1000))" \
     --payload "{\"passed\":${PASS:-0},\"failed\":${FAIL:-0}}" >/dev/null 2>&1 || true
 }
