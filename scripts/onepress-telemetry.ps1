@@ -1,4 +1,4 @@
-<#
+﻿<#
 onepress-telemetry.ps1 — onePress 本地遥测（Windows 对等实现）
 
   pwsh -File scripts/onepress-telemetry.ps1 emit <event> [-Status pass|fail]

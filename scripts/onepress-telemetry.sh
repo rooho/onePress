@@ -1074,11 +1074,21 @@ report_surface() {
     }'
 }
 
+# replay_tier_zero —— live-only 时的分层零值（0 / null），供文本协议消费。
+replay_tier_zero() {
+  printf 'replay_tier_fast_changes 0\nreplay_tier_fast_ok 0\nreplay_tier_fast_token_in_total 0\nreplay_tier_fast_token_in_mean null\n'
+  printf 'replay_tier_standard_changes 0\nreplay_tier_standard_ok 0\nreplay_tier_standard_token_in_total 0\nreplay_tier_standard_token_in_mean null\n'
+  printf 'replay_tier_strict_changes 0\nreplay_tier_strict_ok 0\nreplay_tier_strict_token_in_total 0\nreplay_tier_strict_token_in_mean null\n'
+  printf 'replay_tier_coverage 0.0000\nreplay_unclassified 0\n'
+}
+
 # report_replay <live-only|full> —— 只读回放基线；缺失或损坏按 available=false 处理。
+# 分层口径：tier_source=default 或 tier 缺失/未知一律计入 unclassified，不进任何桶。
 report_replay() {
   local mode="$1" f="$TELEMETRY_DIR/replay/replay.jsonl"
   if [ "$mode" = "live-only" ]; then
     printf 'replay_available 0\nreplay_reason live-only\nreplay_changes 0\nreplay_ok 0\nreplay_token_in_total 0\nreplay_token_in_mean 0\n'
+    replay_tier_zero
     return 0
   fi
   if [ ! -f "$f" ]; then
@@ -1086,16 +1096,43 @@ report_replay() {
     return 0
   fi
   awk '
+    function tier_line(tier,   mean) {
+      if (num[tier] > 0) mean = int(sum[tier] / num[tier] + 0.5) ""
+      else mean = "null"
+      printf "replay_tier_%s_changes %d\nreplay_tier_%s_ok %d\nreplay_tier_%s_token_in_total %d\nreplay_tier_%s_token_in_mean %s\n", \
+        tier, cnt[tier] + 0, tier, okc[tier] + 0, tier, total[tier] + 0, tier, mean
+    }
     {
       if ($0 !~ /"source":"replay"/) next
       n++
-      if ($0 ~ /"status":"(ok|pass)"/) ok++
-      if (match($0, /"token_in_est":[0-9]+/)) tin += substr($0, RSTART + 15, RLENGTH - 15) + 0
+      is_ok = ($0 ~ /"status":"(ok|pass)"/) ? 1 : 0
+      if (is_ok) ok_total++
+      tok = 0; t = 0
+      if (match($0, /"token_in_est":[0-9]+/)) { t = substr($0, RSTART + 15, RLENGTH - 15) + 0; tok = 1 }
+      tin += t
+      tier = ""; src = ""
+      if (match($0, /"tier_source":"[^"]*"/)) src = substr($0, RSTART + 15, RLENGTH - 16)
+      if (match($0, /"tier":"[^"]*"/)) tier = substr($0, RSTART + 8, RLENGTH - 9)
+      if (src == "metadata" || src == "backfill-2.4.3") cov++
+      if ((tier == "fast" || tier == "standard" || tier == "strict") && src != "" && src != "default") {
+        cnt[tier]++
+        if (tok) total[tier] += t
+        if (is_ok) {
+          okc[tier]++
+          if (tok) { sum[tier] += t; num[tier]++ }
+        }
+      } else {
+        unc++
+      }
     }
     END {
-      printf "replay_available 1\nreplay_changes %d\nreplay_ok %d\nreplay_token_in_total %d\n", n + 0, ok + 0, tin + 0
+      printf "replay_available 1\nreplay_changes %d\nreplay_ok %d\nreplay_token_in_total %d\n", n + 0, ok_total + 0, tin + 0
       if (n > 0) printf "replay_token_in_mean %d\n", int(tin / n + 0.5)
       else printf "replay_token_in_mean 0\n"
+      tier_line("fast"); tier_line("standard"); tier_line("strict")
+      if (n > 0) printf "replay_tier_coverage %.4f\n", int(cov * 10000 / n) / 10000
+      else printf "replay_tier_coverage 0.0000\n"
+      printf "replay_unclassified %d\n", unc + 0
     }' "$f"
 }
 
@@ -1108,6 +1145,10 @@ cmd_report() {
   local r_review="null" r_churn="null" r_tdd="null"
   local g_live_changes=0 g_verified=0 g_live_events=0 g_window=0 g_reasons="" g_met="false"
   local rp_available="0" rp_reason="" rp_changes=0 rp_ok=0 rp_total=0 rp_mean=0
+  local rp_cov="0.0000" rp_unc=0
+  local rp_fast_c=0 rp_fast_ok=0 rp_fast_total=0 rp_fast_mean="null"
+  local rp_standard_c=0 rp_standard_ok=0 rp_standard_total=0 rp_standard_mean="null"
+  local rp_strict_c=0 rp_strict_ok=0 rp_strict_total=0 rp_strict_mean="null"
   while [ $# -gt 0 ]; do
     case "$1" in
       --format) need_val report --format "$#" || return 2; format="${2:-}"; shift 2 ;;
@@ -1171,6 +1212,20 @@ EOF
       replay_ok)              rp_ok="$val" ;;
       replay_token_in_total)  rp_total="$val" ;;
       replay_token_in_mean)   rp_mean="$val" ;;
+      replay_tier_coverage)   rp_cov="$val" ;;
+      replay_unclassified)    rp_unc="$val" ;;
+      replay_tier_fast_changes)    rp_fast_c="$val" ;;
+      replay_tier_fast_ok)         rp_fast_ok="$val" ;;
+      replay_tier_fast_token_in_total) rp_fast_total="$val" ;;
+      replay_tier_fast_token_in_mean)  rp_fast_mean="$val" ;;
+      replay_tier_standard_changes)    rp_standard_c="$val" ;;
+      replay_tier_standard_ok)         rp_standard_ok="$val" ;;
+      replay_tier_standard_token_in_total) rp_standard_total="$val" ;;
+      replay_tier_standard_token_in_mean)  rp_standard_mean="$val" ;;
+      replay_tier_strict_changes)    rp_strict_c="$val" ;;
+      replay_tier_strict_ok)         rp_strict_ok="$val" ;;
+      replay_tier_strict_token_in_total) rp_strict_total="$val" ;;
+      replay_tier_strict_token_in_mean)  rp_strict_mean="$val" ;;
     esac
   done <<EOF
 $(report_replay "$mode")
@@ -1211,8 +1266,11 @@ EOF
   if [ -n "$g_reasons" ]; then
     reasons_json="[\"$(printf '%s' "$g_reasons" | sed 's/,/","/g')\"]"
   fi
+  local tiers_json="{\"fast\":{\"changes\":$rp_fast_c,\"ok\":$rp_fast_ok,\"token_in_total\":$rp_fast_total,\"token_in_mean\":$rp_fast_mean},\"standard\":{\"changes\":$rp_standard_c,\"ok\":$rp_standard_ok,\"token_in_total\":$rp_standard_total,\"token_in_mean\":$rp_standard_mean},\"strict\":{\"changes\":$rp_strict_c,\"ok\":$rp_strict_ok,\"token_in_total\":$rp_strict_total,\"token_in_mean\":$rp_strict_mean}}"
   if [ "$rp_available" = "1" ]; then
-    replay_json="{\"changes\":$rp_changes,\"ok\":$rp_ok,\"token_in_total\":$rp_total,\"token_in_mean\":$rp_mean,\"available\":true}"
+    replay_json="{\"changes\":$rp_changes,\"ok\":$rp_ok,\"token_in_total\":$rp_total,\"token_in_mean\":$rp_mean,\"tier_coverage\":$rp_cov,\"tiers\":$tiers_json,\"unclassified\":$rp_unc,\"available\":true}"
+  elif [ "$rp_reason" = "live-only" ]; then
+    replay_json="{\"available\":false,\"reason\":\"live-only\",\"tier_coverage\":$rp_cov,\"tiers\":$tiers_json,\"unclassified\":$rp_unc}"
   elif [ -n "$rp_reason" ]; then
     replay_json="{\"available\":false,\"reason\":\"$rp_reason\"}"
   fi
@@ -1271,7 +1329,11 @@ EOF
     printf '## Replay\n\n'
     if [ "$rp_available" = "1" ]; then
       printf -- '- 基线变更：%s（成功 %s）\n' "$rp_changes" "$rp_ok"
-      printf -- '- 基线 token_in：合计 %s，均值 %s\n\n' "$rp_total" "$rp_mean"
+      printf -- '- 基线 token_in：合计 %s，均值 %s\n' "$rp_total" "$rp_mean"
+      printf -- '- 分层覆盖率：%s（未分类 %s）\n' "$rp_cov" "$rp_unc"
+      printf -- '- fast：%s 条，成功 %s，token_in 均值 %s\n' "$rp_fast_c" "$rp_fast_ok" "$rp_fast_mean"
+      printf -- '- standard：%s 条，成功 %s，token_in 均值 %s\n' "$rp_standard_c" "$rp_standard_ok" "$rp_standard_mean"
+      printf -- '- strict：%s 条，成功 %s，token_in 均值 %s\n\n' "$rp_strict_c" "$rp_strict_ok" "$rp_strict_mean"
     else
       printf -- '- 不可用（%s）\n\n' "${rp_reason:-missing}"
     fi

@@ -28,6 +28,7 @@
       "verify-carriers.sh",
       "verify-telemetry.sh",
       "verify-telemetry-replay.sh",
+      "verify-xtier-backfill.sh",
       "verify-gate.sh",
       "verify-design-lint.sh",
       "verify-plan-lint.sh",
@@ -40,7 +41,8 @@
       "verify-skills-prune.sh",
       "verify-exec-bits.sh",
       "verify-inventory-counts.sh",
-      "verify-design-benchmark.sh"
+      "verify-design-benchmark.sh",
+      "verify-immutable-tags.sh"
     ]
   },
   "notes": [
