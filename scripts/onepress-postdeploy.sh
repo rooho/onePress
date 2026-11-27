@@ -22,6 +22,11 @@ emit_json() {
   if [ "$JSON_OUT" -eq 1 ]; then printf '%s\n' "$1"; fi
 }
 
+# json_escape <value> —— 把路径等字符串安全嵌入单行 JSON。
+json_escape() {
+  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
 CMD="${1:-}"
 [ -n "$CMD" ] || die 'missing subcommand'
 case "$CMD" in
@@ -350,8 +355,13 @@ run_lane1() {
     exit 2
   fi
 
-  mkdir -p "$report" 2>/dev/null || true
   local rc=0 verdict="fail" run_log="$report/playwright.log"
+  # 报告目录不可写属环境错误（INV-06：退出 2），不能因日志重定向失败被判成缺陷。
+  if ! mkdir -p "$report" 2>/dev/null || ! : >"$run_log" 2>/dev/null; then
+    printf 'Validation Level: downgraded (report dir not writable: %s)\n' "$report" >&2
+    emit_json "{\"lane\":1,\"verdict\":\"downgraded\",\"exit_code\":2,\"reason\":\"report-dir-not-writable\",\"report\":\"$(json_escape "$report")\"}"
+    exit 2
+  fi
   (
     cd "$project_dir" || exit 2
     POSTDEPLOY_URL="$URL" \
@@ -368,13 +378,13 @@ run_lane1() {
   # MUST 退出 2，不能被误判为「检出缺陷」。
   if [ "$rc" -ne 0 ] && grep -Eqi "executable doesn.t exist|please run the following command to download new browsers|browserType\\.launch|host system is missing dependencies|failed to install browsers|cannot find module" "$run_log" 2>/dev/null; then
     printf 'Validation Level: downgraded (playwright runtime/browser missing; see %s)\n' "$run_log" >&2
-    emit_json "{\"lane\":1,\"verdict\":\"downgraded\",\"exit_code\":2,\"reason\":\"playwright-runtime-missing\",\"log\":\"$run_log\"}"
+    emit_json "{\"lane\":1,\"verdict\":\"downgraded\",\"exit_code\":2,\"reason\":\"playwright-runtime-missing\",\"log\":\"$(json_escape "$run_log")\"}"
     exit 2
   fi
   [ "$rc" -eq 0 ] && verdict="pass"
   if [ "$JSON_OUT" -eq 1 ]; then
     printf '{"lane":1,"verdict":"%s","exit_code":%d,"report":"%s","log":"%s"}\n' \
-      "$verdict" "$rc" "$report/guard-report.json" "$run_log"
+      "$verdict" "$rc" "$(json_escape "$report/guard-report.json")" "$(json_escape "$run_log")"
   fi
   case "$rc" in
     0) exit 0 ;;
