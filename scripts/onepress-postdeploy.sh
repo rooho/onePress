@@ -17,6 +17,11 @@ Exit codes: 0 pass; 1 defect detected; 2 bad arguments/environment/dependency.'
 
 die() { printf '%s\n' "$1" >&2; exit 2; }
 
+# emit_json <json> —— `--json` 模式下把机器可读对象写到 stdout（含降级出口）。
+emit_json() {
+  if [ "$JSON_OUT" -eq 1 ]; then printf '%s\n' "$1"; fi
+}
+
 CMD="${1:-}"
 [ -n "$CMD" ] || die 'missing subcommand'
 case "$CMD" in
@@ -179,10 +184,10 @@ NODE
 
 to_openspec() {
   local id="$1" hex dir meta d_env d_route d_category d_span
-  case "$id" in
-    pd-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
-    *) die "invalid defect_id: $id" ;;
-  esac
+  # 设计 §3.3：哈希碰撞时 ID 追加 `-2`；回流必须接受该后缀。
+  if ! printf '%s' "$id" | grep -Eq '^pd-[0-9a-f]{8}(-[0-9]+)?$'; then
+    die "invalid defect_id: $id"
+  fi
   hex="${id#pd-}"
   dir="$ROOT/openspec/changes/fix-pd-$hex"
   [ -f "$DEFECTS" ] || die "defects.jsonl not found: $DEFECTS"
@@ -327,45 +332,44 @@ run_lane1() {
   fi
   if [ ! -f "$config" ]; then
     printf 'Validation Level: downgraded (no playwright.config.ts; provide a @postdeploy suite)\n' >&2
+    emit_json '{"lane":1,"verdict":"downgraded","exit_code":2,"reason":"no-config"}'
     exit 2
   fi
   local project_dir
   project_dir="$(dirname "$config")"
   if ! playwright_available_in "$project_dir"; then
     printf 'Validation Level: downgraded (playwright not installed under %s; run npm ci there)\n' "$project_dir" >&2
+    emit_json '{"lane":1,"verdict":"downgraded","exit_code":2,"reason":"playwright-missing"}'
     exit 2
   fi
 
   # 先确认确实存在 @postdeploy 用例；无测试属依赖错误（exit 2），不是检出缺陷（exit 1）。
   if ! ( cd "$project_dir" && npx playwright test --config "$config" --grep @postdeploy --list --reporter=json ) 2>/dev/null | grep -q '"specs"'; then
     printf 'Validation Level: downgraded (no @postdeploy tests found under %s)\n' "$project_dir" >&2
+    emit_json '{"lane":1,"verdict":"downgraded","exit_code":2,"reason":"no-tests"}'
     exit 2
   fi
 
   mkdir -p "$report" 2>/dev/null || true
   local rc=0 verdict="fail" run_log="$report/playwright.log"
-  if [ "$JSON_OUT" -eq 1 ]; then
-    (
-      cd "$project_dir" || exit 2
-      POSTDEPLOY_URL="$URL" \
-      POSTDEPLOY_ENV="$ENV_NAME" \
-      POSTDEPLOY_STORAGE_STATE="$STORAGE_STATE" \
-      POSTDEPLOY_ALLOWLIST="$DEFECT_DIR/allowlist.json" \
-      POSTDEPLOY_ALLOW_WRITES="$ALLOW_WRITES" \
-      POSTDEPLOY_REPORT_DIR="$report" \
-        npx playwright test --config "$config" --grep @postdeploy
-    ) >"$run_log" 2>&1 || rc=$?
-  else
-    (
-      cd "$project_dir" || exit 2
-      POSTDEPLOY_URL="$URL" \
-      POSTDEPLOY_ENV="$ENV_NAME" \
-      POSTDEPLOY_STORAGE_STATE="$STORAGE_STATE" \
-      POSTDEPLOY_ALLOWLIST="$DEFECT_DIR/allowlist.json" \
-      POSTDEPLOY_ALLOW_WRITES="$ALLOW_WRITES" \
-      POSTDEPLOY_REPORT_DIR="$report" \
-        npx playwright test --config "$config" --grep @postdeploy
-    ) || rc=$?
+  (
+    cd "$project_dir" || exit 2
+    POSTDEPLOY_URL="$URL" \
+    POSTDEPLOY_ENV="$ENV_NAME" \
+    POSTDEPLOY_STORAGE_STATE="$STORAGE_STATE" \
+    POSTDEPLOY_ALLOWLIST="$DEFECT_DIR/allowlist.json" \
+    POSTDEPLOY_ALLOW_WRITES="$ALLOW_WRITES" \
+    POSTDEPLOY_REPORT_DIR="$report" \
+      npx playwright test --config "$config" --grep @postdeploy
+  ) >"$run_log" 2>&1 || rc=$?
+  if [ "$JSON_OUT" -ne 1 ] && [ -f "$run_log" ]; then cat "$run_log"; fi
+
+  # Playwright 对「断言失败」与「运行时/浏览器缺失」都返回 1；后者属依赖错误（设计 §4），
+  # MUST 退出 2，不能被误判为「检出缺陷」。
+  if [ "$rc" -ne 0 ] && grep -Eqi "executable doesn.t exist|please run the following command to download new browsers|browserType\\.launch|host system is missing dependencies|failed to install browsers|cannot find module" "$run_log" 2>/dev/null; then
+    printf 'Validation Level: downgraded (playwright runtime/browser missing; see %s)\n' "$run_log" >&2
+    emit_json "{\"lane\":1,\"verdict\":\"downgraded\",\"exit_code\":2,\"reason\":\"playwright-runtime-missing\",\"log\":\"$run_log\"}"
+    exit 2
   fi
   [ "$rc" -eq 0 ] && verdict="pass"
   if [ "$JSON_OUT" -eq 1 ]; then
@@ -381,8 +385,11 @@ run_lane1() {
 
 validate_mcp_config() {
   local file="$DEFECT_DIR/mcp.json"
-  [ -f "$file" ] || die "mcp.json not found: $file"
-  node - "$file" <<'NODE' || exit 2
+  if [ ! -f "$file" ]; then
+    emit_json '{"lane":3,"verdict":"downgraded","exit_code":2,"reason":"mcp-config-missing"}'
+    die "mcp.json not found: $file"
+  fi
+  JSON_OUT="$JSON_OUT" node - "$file" <<'NODE' || exit 2
 const fs = require('fs');
 const [file] = process.argv.slice(2);
 let doc;
@@ -390,6 +397,9 @@ try {
   doc = JSON.parse(fs.readFileSync(file, 'utf8'));
 } catch (_) {
   console.error('mcp.json: invalid JSON');
+  if (process.env.JSON_OUT === '1') {
+    console.log(JSON.stringify({ lane: 3, verdict: 'downgraded', exit_code: 2, reason: 'mcp-config-invalid-json' }));
+  }
   process.exit(2);
 }
 const errors = [];
@@ -418,6 +428,9 @@ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 30) {
 }
 if (errors.length > 0) {
   for (const error of errors) console.error('mcp.json: ' + error);
+  if (process.env.JSON_OUT === '1') {
+    console.log(JSON.stringify({ lane: 3, verdict: 'downgraded', exit_code: 2, reason: 'invalid-mcp-config' }));
+  }
   process.exit(2);
 }
 NODE
@@ -425,10 +438,17 @@ NODE
 
 run_lane2() {
   [ -f "$TRACE" ] || die "trace not found: $TRACE"
+  # Playwright trace 是 zip 归档；任意文件不得被当作已解析的 trace 直接判 pass。
+  if ! node -e 'const fs=require("fs");const b=Buffer.alloc(4);const fd=fs.openSync(process.argv[1],"r");fs.readSync(fd,b,0,4,0);fs.closeSync(fd);process.exit(b.toString("hex")==="504b0304"?0:1)' "$TRACE" 2>/dev/null; then
+    printf 'Validation Level: downgraded (trace is not a playwright zip archive)\n' >&2
+    emit_json '{"lane":2,"verdict":"downgraded","exit_code":2,"reason":"invalid-trace"}'
+    exit 2
+  fi
   local pdir="$ROOT/dev/postdeploy"
   [ -d "$pdir" ] || pdir="$ROOT"
   if ! playwright_available_in "$pdir"; then
     printf 'Validation Level: downgraded (playwright not installed; cannot parse trace)\n' >&2
+    emit_json '{"lane":2,"verdict":"downgraded","exit_code":2,"reason":"playwright-missing"}'
     exit 2
   fi
   local slug="lane2" out bytes digest now safe_url
