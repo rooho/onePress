@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "onePress",
-  "version": "2.4.2-alpha.3",
+  "version": "2.4.3",
   "schema_version": 8,
   "schema": {
     "name": "superspec",
@@ -10,11 +10,11 @@
     "templates": 15
   },
   "counts": {
-    "files": 108,
-    "tooling": 9,
+    "files": 109,
+    "tooling": 10,
     "layers": {
       "harness": 86,
-      "tooling": 11,
+      "tooling": 12,
       "installer": 9,
       "not-installed": 2
     }
@@ -42,7 +42,8 @@
       "verify-exec-bits.sh",
       "verify-inventory-counts.sh",
       "verify-design-benchmark.sh",
-      "verify-immutable-tags.sh"
+      "verify-immutable-tags.sh",
+      "verify-postdeploy-e2e.sh"
     ]
   },
   "notes": [
@@ -154,7 +155,8 @@
       "scripts/onepress-telemetry.ps1",
       "scripts/onepress-telemetry.sh",
       "scripts/onepress-verify.sh",
-      "scripts/sandbox-preflight.spec.ts"
+      "scripts/sandbox-preflight.spec.ts",
+      "scripts/onepress-postdeploy.sh"
     ],
     "installer": [
       "ASSETS.md",
@@ -280,6 +282,7 @@
     "trae/commands/op-verify.md": "trae/commands/op-verify.md",
     "trae/commands/openspec-finish-change.md": "trae/commands/openspec-finish-change.md",
     "trae/commands/openspec-review-change.md": "trae/commands/openspec-review-change.md",
-    "trae/skills/onepress-discipline/SKILL.md": "trae/skills/onepress-discipline/SKILL.md"
+    "trae/skills/onepress-discipline/SKILL.md": "trae/skills/onepress-discipline/SKILL.md",
+    "scripts/onepress-postdeploy.sh": "scripts/onepress-postdeploy.sh"
   }
 }

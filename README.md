@@ -456,6 +456,7 @@ onePress/                    # release pack root (generated from studio/pack/)
 │   ├── onepress-evidence-lint.sh  # verification-evidence lint (installed)
 │   ├── onepress-review-lint.sh  # review.md receipt + contract hash lint (installed)
 │   ├── onepress-verify.sh  # Evidence Map orchestration + --scope/--range/--churn (installed)
+│   ├── onepress-postdeploy.sh  # post-deploy entry: run / register-defect / to-openspec / doctor (installed)
 │   ├── onepress-telemetry.sh  # local JSONL telemetry (installed)
 │   ├── onepress-telemetry.ps1  # Windows peer writer with spool fallback (installed)
 │   ├── sandbox-preflight.spec.ts  # L1 pre-flight (installed, optional deps)
@@ -463,7 +464,7 @@ onePress/                    # release pack root (generated from studio/pack/)
 └── openspec-schema/superspec/   # Schema installed into target repos (16 files, incl. templates/ui-spec.md + review.md + review-ledger.md + review-rubric.md + verification.md + code-reviewer.md)
 ```
 
-> Tooling logical items count **9** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written.
+> Tooling logical items count **10** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written; `onepress-postdeploy.sh` is the post-deploy verification entry (`run` / `register-defect` / `to-openspec` / `doctor`).
 
 > `blueprint/` (iteration blueprints) and `openspec/` (this toolkit's own spec workspace) live in the **studio repo**, never in this release pack. The release pack is generated from `studio/pack/`.
 

@@ -457,6 +457,7 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 │   ├── onepress-evidence-lint.sh  # verification-evidence 证据门禁（安装）
 │   ├── onepress-review-lint.sh  # review.md 回执与契约哈希校验（安装）
 │   ├── onepress-verify.sh  # Evidence Map 编排 + --scope/--range/--churn（安装）
+│   ├── onepress-postdeploy.sh  # 部署后验证入口：run / register-defect / to-openspec / doctor（安装）
 │   ├── onepress-telemetry.sh  # 本地 JSONL 遥测（安装）
 │   ├── onepress-telemetry.ps1  # Windows 对等写入，锁冲突降级 spool（安装）
 │   ├── sandbox-preflight.spec.ts  # L1 预检（安装，依赖可选）
@@ -464,7 +465,7 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 └── openspec-schema/superspec/   # 分发给目标仓库的 schema（16 文件，含 templates/ui-spec.md、review.md、review-ledger.md、review-rubric.md、verification.md 与 code-reviewer.md）
 ```
 
-> tooling 逻辑项计 **9** 项（`.ps1` 与同名 `.sh` 同计一项，`onepress-registry-append.sh` 为辅助脚本）：件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。`onepress-skills-prune.sh` 与 `onepress-skills-prune.ps1` 随其余 tooling 脚本一并安装，并在写入任何资产之前运行。
+> tooling 逻辑项计 **10** 项（`.ps1` 与同名 `.sh` 同计一项，`onepress-registry-append.sh` 为辅助脚本）：件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。`onepress-skills-prune.sh` 与 `onepress-skills-prune.ps1` 随其余 tooling 脚本一并安装，并在写入任何资产之前运行；`onepress-postdeploy.sh` 是部署后验证唯一入口（`run` / `register-defect` / `to-openspec` / `doctor`）。
 
 > `blueprint/`（迭代纲领）与 `openspec/`（本方案自己的规范工作区）位于**开发仓**，永不进入发布包；发布包由 `studio/pack/` 生成。
 
