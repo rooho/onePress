@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "2.5.1",
+  "target": {
+    "baseUrlEnv": "OTEST_BASE_URL",
+    "environment": "staging",
+    "authStatePath": ".onepress/otest-runs/.auth/storage-state.json",
+    "authInclude": { "indexedDB": true, "opfs": true }
+  },
+  "readonlyGuard": {
+    "enabled": true,
+    "blockServiceWorkers": true,
+    "allowedMethods": ["GET", "HEAD", "OPTIONS"],
+    "allowPostPaths": [],
+    "graphql": {
+      "endpoints": ["**/graphql"],
+      "allowQueryOperations": true,
+      "blockMutations": true,
+      "blockSubscriptions": true,
+      "persistedQueryReadAllowlist": []
+    },
+    "trpc": { "endpoints": ["**/api/trpc/**"], "blockPostMutations": true, "readOnlyProcedures": [] }
+  },
+  "execution": {
+    "retries": 2,
+    "retryStrategy": "isolated",
+    "trace": "on-first-retry",
+    "a11y": { "enabled": true, "standard": "wcag22aa", "colorSchemes": ["light", "dark"], "failOnImpact": ["critical", "serious"] }
+  },
+  "quarantine": { "registryPath": ".onepress/otest/quarantine.json", "slidingWindowRuns": 10, "flakeRateThreshold": 0.10, "slaDays": 7 },
+  "lanes": {
+    "lane2MaxCliSteps": 10,
+    "lane3RequireExplicitFlag": true,
+    "devtoolsMcpVersion": "1.13.0",
+    "playwrightMcpVersion": "0.0.86",
+    "devtoolsMcpFlags": ["--isolated", "--slim", "--javascriptEvaluation", "false", "--no-usage-statistics", "--no-performance-crux"],
+    "playwrightMcpFlags": ["--isolated", "--block-service-workers", "--no-webmcp"],
+    "allowedUrlPatterns": ["https://staging.example.com/**"],
+    "maxRounds": 15,
+    "webmcpExperimentalProbe": false
+  },
+  "defectBridge": { "mode": "draft-only", "minSeverity": "P1", "dedupLedgerPath": ".onepress/otest/defect-ledger.json", "forbidAssertionWeakening": true }
+}

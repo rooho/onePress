@@ -2,7 +2,7 @@
 
 > 本文件是 onePress 的 AI 侧安装入口。**首选 `install.ps1` / `install.sh`（一条命令完成同样的五段）；在没有脚本执行能力时，才把本文件完整内容交给任意具备文件读写能力的大模型**，它会按以下五段执行安装。**执行者只需通用文件读写能力，无需 Node.js、Python 或任何运行时。**
 >
-> **平台前提**：本版本要求 **OpenSpec >= 2.0.0**（skills 交付形态）。1.x 环境请改用 onePress v1.1.0。
+> **平台前提**：本版本要求 **OpenSpec >= 2.0.0**（skills 交付形态）。1.x 环境请改用 onePress v1.1.0。Otest 运行时要求 Node.js 22+，隔离重试验收要求 Playwright 1.62+。
 
 ## ⓿ 最快路径（MUST 优先尝试）
 
@@ -89,6 +89,11 @@
 | `scripts/onepress-verify.sh` | `scripts/onepress-verify.sh`（tooling 层，证据编排与 `--range`/`--churn`） |
 | `<qoder|trae|cursor|opencode>/commands/op-<key>.md`（14 个） | 所选 harness 的 `commands/op-<key>.md`（用户入口 `/op-<key>`；键集合固定为 propose / explore / new / continue / ff / update / apply / verify / finish / sync / archive / bulk-archive / onboard / review；每个文件只转发一个目标） |
 | `scripts/sandbox-preflight.spec.ts` | `scripts/sandbox-preflight.spec.ts`（tooling 层，L1 可选） |
+| `scripts/onepress-otest.mjs` / `.sh` / `.ps1` | Otest 零依赖内核与跨平台薄垫片 |
+| `scripts/gen-carrier-assets.mjs` | 从 8 份 SSOT 生成四载体命令与 Cursor 回退技能 |
+| `otest/templates/**` | Otest 配置、Playwright 配置、Zod 契约与 seed/smoke/a11y 模板 |
+| `agents/skills/onepress-otest/**` | 共享 Otest 技能（1 份 SKILL.md + 3 份 references） |
+| `{qoder,opencode,trae,cursor}/commands/otest-*.md` | 四载体各 4 个薄命令投影 |
 
 ### skills 初始化（始终执行，先于挂载）
 
@@ -263,7 +268,7 @@ rules:
 
 ```json
 {
-  "version": "2.4.3",
+  "version": "2.4.5",
   "installedAt": "2026-11-16T00:00:00Z",
   "harnesses": {
     "qoder": true,

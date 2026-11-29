@@ -17,7 +17,7 @@
 #   ./install.sh --source "" --repo https://github.com/rooho/onePress.git --ref main
 set -eo pipefail
 
-# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.4.3
+# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.4.5
 HARNESS="auto"
 SOURCE=""
 TARGET=""
@@ -93,6 +93,7 @@ telemetry_emit() {
   return 0
 }
 PROTECTED=""
+USER_PROTECTED=""
 MOUNT_SKIPPED=""
 
 usage() {
@@ -242,7 +243,7 @@ resolve_harness() {
 modified_paths() {
   local target="$1"
   [ -d "$target/.git" ] || return 0
-  (cd "$target" && git status --porcelain 2>/dev/null) | while IFS= read -r line; do
+  (cd "$target" && git status --porcelain --untracked-files=all 2>/dev/null) | while IFS= read -r line; do
     [ "${#line}" -gt 3 ] || continue
     local status="${line:0:2}"
     local path="${line:3}"
@@ -258,7 +259,7 @@ modified_paths() {
 untracked_paths() {
   local target="$1"
   [ -d "$target/.git" ] || return 0
-  (cd "$target" && git status --porcelain 2>/dev/null) | while IFS= read -r line; do
+  (cd "$target" && git status --porcelain --untracked-files=all 2>/dev/null) | while IFS= read -r line; do
     [ "${#line}" -gt 3 ] || continue
     local status="${line:0:2}"
     local path="${line:3}"
@@ -279,6 +280,13 @@ in_list() {
 
 # ---------------------------------------------------------------- install steps
 
+detect_cursor_shared_skills() {
+  if [ -n "${ONEPRESS_CURSOR_SHARED_SKILLS:-}" ]; then printf '%s' "$ONEPRESS_CURSOR_SHARED_SKILLS"; return; fi
+  if command -v cursor >/dev/null 2>&1 && cursor --help 2>&1 | grep -q '\.agents/skills'; then printf '1'; else printf '0'; fi
+}
+
+CURSOR_SHARED_SKILLS="$(detect_cursor_shared_skills)"
+
 copy_file() {
   local pack="$1"
   local target="$2"
@@ -291,6 +299,24 @@ copy_file() {
     bad "模板缺失：$src_rel"
     return 0
   fi
+
+  case "$dst_rel" in
+    .cursor/skills/onepress-otest/*)
+      if [ -f "$dst" ] && in_list "$dst_rel" "$UNTRACKED" && ! in_list "$dst_rel" "$(lock_files "$LOCK")"; then
+        USER_PROTECTED="$USER_PROTECTED$dst_rel"$'\n'
+        PROTECTED="$PROTECTED$dst_rel"$'\n'
+        skip "$dst_rel（已存在且不受 onePress 管理，保持原样）"
+        return 0
+      fi
+      if [ -f "$target/.agents/skills/onepress-otest/SKILL.md" ] && [ "$CURSOR_SHARED_SKILLS" != "0" ]; then
+        if ! in_list "$dst_rel" "$(lock_files "$LOCK")"; then USER_PROTECTED="$USER_PROTECTED$dst_rel"$'\n'; fi
+        PROTECTED="$PROTECTED$dst_rel"$'\n'
+        skip "$dst_rel（共享技能可发现，跳过 Cursor 回退投影）"
+        info "skipped but owned: $dst_rel"
+        return 0
+      fi
+      ;;
+  esac
 
   if in_list "$dst_rel" "$MODIFIED"; then
     PROTECTED="$PROTECTED$dst_rel"$'\n'
@@ -839,6 +865,25 @@ remove_stale_files() {
   done < <(lock_files "$lock")
 }
 
+remove_cursor_fallback() {
+  local target="$1" lock="$2" rel
+  [ "$USE_CURSOR" = 1 ] && [ "$CURSOR_SHARED_SKILLS" != "0" ] && [ -f "$lock" ] || return 0
+  while IFS= read -r rel; do
+    case "$rel" in .cursor/skills/onepress-otest/*) ;; *) continue ;; esac
+    [ -f "$target/$rel" ] || continue
+    if in_list "$rel" "$MODIFIED"; then
+      warn "保留未提交修改，不清理 Cursor 回退：$rel"
+      continue
+    fi
+    if [ "$DRY_RUN" = 1 ]; then
+      info "would remove Cursor fallback $rel"
+      continue
+    fi
+    rm -f "$target/$rel"
+    info "清理 Cursor 回退投影：$rel"
+  done < <(lock_files "$lock")
+}
+
 # 锁的 files 唯一来源：install-plan.tsv 中本轮激活 layer 的 target 集合。
 derive_expected_files() {
   local allow="harness:all tooling project-generated"
@@ -850,7 +895,14 @@ derive_expected_files() {
     BEGIN { n = split(allow, a, " "); for (i = 1; i <= n; i++) active[a[i]] = 1 }
     /^#/ { next }
     NF == 3 && active[$1] { print $3 }
-  ' "$PACK_ROOT/install-plan.tsv"
+  ' "$PACK_ROOT/install-plan.tsv" | while IFS= read -r rel; do
+    case "$rel" in
+      .cursor/skills/onepress-otest/*)
+        if [ "$USE_CURSOR" = 1 ] && [ "$CURSOR_SHARED_SKILLS" != "0" ] && [ -f "$TARGET_ROOT/.agents/skills/onepress-otest/SKILL.md" ]; then continue; fi
+        ;;
+    esac
+    in_list "$rel" "$USER_PROTECTED" || printf '%s\n' "$rel"
+  done
 }
 
 write_lock() {
@@ -1119,8 +1171,8 @@ run_acceptance() {
     local lock_version
     lock_version="$(lock_value "$target/onePress.lock" version)"
     [ "$lock_version" = "$version" ] || bad "lock version 应为 $version，实际 $lock_version"
-    if grep -q '\.agents/skills/' "$target/onePress.lock"; then
-      bad 'onePress.lock 不应记录 .agents/skills 文件'
+    if grep -q '\.agents/skills/openspec-' "$target/onePress.lock"; then
+      bad 'onePress.lock 不应记录 .agents/skills/openspec-* 文件'
     fi
     # 2.6：lock.files 必须与 install-plan.tsv 派生集双向一致（多/少均 FAIL）。
     LOCK_ACTUAL="$(sed -n '/"files"/,/^  \]/s/^    "\([^"]*\)",*$/\1/p' "$target/onePress.lock" | sort -u)"
@@ -1249,6 +1301,7 @@ build_will_write
 if [ -n "$OLD_VERSION" ]; then
   remove_stale_files "$TARGET_ROOT" "$LOCK"
 fi
+remove_cursor_fallback "$TARGET_ROOT" "$LOCK"
 
 # 阶段一：schema + 技能 + tooling（commands 留给 openspec init 之后写，避免被重建覆盖）。
 while IFS=$'\t' read -r src_rel dst_rel; do

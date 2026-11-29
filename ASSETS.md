@@ -35,11 +35,15 @@
 | `scripts/onepress-verify.sh` | tooling | 安装到目标仓库 `scripts/`（证据编排：Evidence Map 驱动、scope 分级、`--range`/`--churn`） |
 | `scripts/onepress-telemetry.sh` | tooling | 安装到目标仓库 `scripts/`（本地 JSONL 遥测：信封 / 四级关闭 / `report` / `spool`） |
 | `scripts/onepress-telemetry.ps1` | tooling | 安装到目标仓库 `scripts/`（Windows 对等实现：锁冲突 3×30 ms 退避后降级 spool；与 `.sh` 计同一逻辑项） |
-| `scripts/onepress-postdeploy.sh` | tooling | 安装到目标仓库 `scripts/`（部署后验证唯一入口：`run` / `register-defect` / `to-openspec` / `doctor`；`prod` 默认只读护栏） |
+| `scripts/onepress-postdeploy.sh` | tooling | 安装到目标仓库 `scripts/`（legacy 部署后验证入口：`run` / `register-defect` / `to-openspec` / `doctor`；`prod` 默认只读护栏） |
 | `scripts/onepress-registry-append.sh` | installer | 不安装（归档后补记注册表，供无 `/openspec-archive-change` 的环境使用；仍随发布包分发） |
 | `README-ch.md` / `README.md` | docs | 不安装（仅仓库说明，不写入目标仓库） |
 | `docs/ui-components.md`（注册表模板） | project | 存在即跳过（Protect Local） |
 | `openspec/changes/`（业务变更契约） | project | 永不触碰 |
+| `agents/skills/onepress-otest/**`、`{qoder,opencode,trae,cursor}/commands/otest-*.md` | harness | Otest 共享单源技能与四载体命令投影；作者维护源为 8 份 SSOT |
+| `cursor/skills/onepress-otest/**` | harness（条件安装） | 仅 Cursor 无法发现共享技能时安装；`ONEPRESS_CURSOR_SHARED_SKILLS=0` 可强制回退 |
+| `scripts/onepress-otest.mjs` / `.sh` / `.ps1`、`scripts/gen-carrier-assets.mjs` | tooling | Otest 零依赖 Node 内核、薄垫片与载体资产生成器 |
+| `otest/templates/**` | tooling | Otest 初始化配置、Playwright 配置、Zod 契约与 seed/smoke/a11y 模板 |
 
 **安装条件（按 harness 判定，见 INSTALL_PROMPT ①）**：
 
@@ -47,9 +51,11 @@
 - `opencode/**` 仅在 `HARNESS_SET` 含 `opencode` 时写入；`qoder/**` 仅在含 `qoder` 时写入；`trae/**` 仅在含 `trae` 时写入；`cursor/**` 仅在含 `cursor` 时写入；
 - `openspec-schema/**`（16 文件，含 `templates/ui-spec.md`、`templates/review.md`、`templates/review-ledger.md`、`templates/review-rubric.md`、`templates/verification.md` 与 `templates/code-reviewer.md`）、`onePress.lock`、`docs/ui-components.md` 与 harness 无关，始终处理；
 - `scripts/onepress-gate.sh`、`scripts/onepress-plan-lint.sh`、`scripts/onepress-design-lint.sh`、`scripts/onepress-evidence-lint.sh`、`scripts/onepress-review-lint.sh`、`scripts/onepress-skills-prune.sh`、`scripts/onepress-verify.sh`、`scripts/onepress-telemetry.sh`、`scripts/onepress-postdeploy.sh` 与 `scripts/sandbox-preflight.spec.ts` 属 tooling 层，始终安装到目标仓库 `scripts/`；其余 `scripts/*` 仅模板包自用；
-- tooling 逻辑项共 **10** 项（`.ps1` 与同名 `.sh` 不重复计数，`onepress-registry-append.sh` 属辅助脚本不计入）；件数唯一真相源为 `manifest.json` 的 `counts.tooling`，`dev/scripts/verify-manifest.sh` 校验文档与本表是否漂移；
+- tooling 逻辑项共 **22** 项（`.ps1` 与同名 `.sh` 不重复计数，`onepress-registry-append.sh` 属辅助脚本不计入）；件数唯一真相源为 `manifest.json` 的 `counts.tooling`，`dev/scripts/verify-manifest.sh` 校验文档与本表是否漂移；
 - `docs/design-system/projectbaseline/MASTER.md` 属项目级，存在即跳过（Protect Local）。
 - `.agents/skills/openspec-*`（12 个）由 OpenSpec CLI 生成并归其所有；安装器仅在 `SKILL.md` 的 frontmatter 后插入一行 `onepress-discipline` 引用，不纳入 `onePress.lock` 的 `files`。
-- 发布包 `VERSION` = `2.4.3`（`/op-*` 扁平入口、安装计划派生与可选增强层开关；要求 OpenSpec >= 2.0.0）；1.x 环境请使用 onePress v1.1.0。
+- 发布包 `VERSION` = `2.4.5`（`/op-*` 扁平入口、安装计划派生与可选增强层开关；要求 OpenSpec >= 2.0.0）；1.x 环境请使用 onePress v1.1.0。
 - 遥测运行期数据落在 `~/.onepress/telemetry/`（`YYYY-MM.jsonl` 月度分片 + `spool/` 降级目录），属用户数据、**不进** `onePress.lock`，安装与升级均不清理；`prune --keep 12m` 按 12 个月保留。
 - 未选中的 harness：不创建目录、不写文件、不挂载引用；lock 中对应项记 `false`。
+
+Otest tooling 逻辑项共 **22** 项，包含 `scripts/onepress-otest.mjs`、`scripts/onepress-otest.sh`、`scripts/onepress-otest.ps1`、`scripts/gen-carrier-assets.mjs`、`otest/templates/otest.config.json`、`otest/templates/gitignore`、`otest/templates/playwright.config.ts`、`otest/templates/contracts/example.contract.ts`、`otest/templates/tests/otest/fixtures.ts`、`otest/templates/tests/otest/guard.spec.ts`、`otest/templates/tests/otest/seed.spec.ts`、`otest/templates/tests/otest/smoke/smoke.spec.ts` 与 `otest/templates/tests/otest/a11y/smoke.spec.ts`。

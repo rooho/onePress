@@ -76,6 +76,7 @@ $script:LockFiles = New-Object System.Collections.ArrayList
 $script:Skipped = New-Object System.Collections.ArrayList
 $script:Failures = New-Object System.Collections.ArrayList
 $script:Protected = @{}
+$script:UserProtected = @{}
 $script:MountSkipped = @{}
 $script:TempRoot = $null
 
@@ -395,7 +396,7 @@ function Get-GitStatusPaths {
 
     Push-Location -LiteralPath $TargetRoot
     try {
-        $out = & git status --porcelain 2>$null
+        $out = & git status --porcelain --untracked-files=all 2>$null
     } finally {
         Pop-Location
     }
@@ -415,6 +416,18 @@ function Get-GitStatusPaths {
 }
 
 
+function Test-CursorSharedSkills {
+    if ($env:ONEPRESS_CURSOR_SHARED_SKILLS) { return $env:ONEPRESS_CURSOR_SHARED_SKILLS -ne '0' }
+    $cursor = Get-Command cursor -ErrorAction SilentlyContinue
+    if ($null -ne $cursor) {
+        $help = & cursor --help 2>&1 | Out-String
+        if ($help -match '\.agents/skills') { return $true }
+    }
+    return $false
+}
+
+$script:CursorSharedSkills = Test-CursorSharedSkills
+
 function Copy-PackFile {
     param(
         [string]$PackRoot,
@@ -429,6 +442,26 @@ function Copy-PackFile {
 
     if (-not (Test-Path -LiteralPath $srcPath)) {
         Write-Fail "模板缺失：$($Item.Source)"
+        return
+    }
+
+    if ($Item.Target -like '.cursor/skills/onepress-otest/*' -and
+        (Test-Path -LiteralPath $dstPath) -and
+        $GitStatus.untracked.ContainsKey($Item.Target) -and
+        -not $ManagedFiles.ContainsKey($Item.Target)) {
+        $script:UserProtected[$Item.Target] = $true
+        $script:Protected[$Item.Target] = $true
+        Write-Skip "$($Item.Target)（已存在且不受 onePress 管理，保持原样）"
+        return
+    }
+
+    if ($Item.Target -like '.cursor/skills/onepress-otest/*' -and
+        (Test-Path -LiteralPath (Join-Rel $TargetRoot '.agents/skills/onepress-otest/SKILL.md')) -and
+        $script:CursorSharedSkills) {
+        if (-not $ManagedFiles.ContainsKey($Item.Target)) { $script:UserProtected[$Item.Target] = $true }
+        $script:Protected[$Item.Target] = $true
+        [void]$script:LockFiles.Add($Item.Target)
+        Write-Skip "$($Item.Target)（共享技能可发现，跳过 Cursor 回退投影）"
         return
     }
 
@@ -856,8 +889,35 @@ function Remove-StaleFiles {
     }
 }
 
+function Remove-CursorFallback {
+    param(
+        [string]$TargetRoot,
+        $OldLock,
+        [hashtable]$HarnessSet,
+        [hashtable]$GitStatus
+    )
+
+    if (-not $OldLock -or -not $OldLock.files -or -not $HarnessSet.cursor -or -not $script:CursorSharedSkills) { return }
+    foreach ($rel in @($OldLock.files)) {
+        $text = [string]$rel
+        if ($text -notlike '.cursor/skills/onepress-otest/*') { continue }
+        $path = Join-Rel $TargetRoot $text
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        if ($GitStatus -and $GitStatus.modified.ContainsKey($text)) {
+            Write-Warn "保留未提交修改，不清理 Cursor 回退：$text"
+            continue
+        }
+        if ($DryRun) {
+            Write-Info "would remove Cursor fallback $text"
+            continue
+        }
+        Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        Write-Info "清理 Cursor 回退投影：$text"
+    }
+}
+
 function Get-ExpectedFiles {
-    param([string]$PackRoot, [hashtable]$HarnessSet)
+    param([string]$PackRoot, [string]$TargetRoot, [hashtable]$HarnessSet)
 
     $planPath = Join-Rel $PackRoot 'install-plan.tsv'
     if (-not (Test-Path -LiteralPath $planPath)) { return @() }
@@ -867,12 +927,14 @@ function Get-ExpectedFiles {
         if ($HarnessSet.$h) { $active += ('harness:' + $h) }
     }
 
+    $sharedSkillExists = Test-Path -LiteralPath (Join-Rel $TargetRoot '.agents/skills/onepress-otest/SKILL.md')
     $out = New-Object System.Collections.ArrayList
     foreach ($line in (Get-Content -LiteralPath $planPath -Encoding UTF8)) {
         if ($line.StartsWith('#')) { continue }
         $cells = $line.Split("`t")
         if ($cells.Count -ne 3) { continue }
-        if ($active -contains $cells[0]) { [void]$out.Add($cells[2]) }
+        if ($HarnessSet.cursor -and $script:CursorSharedSkills -and $sharedSkillExists -and $cells[2] -like '.cursor/skills/onepress-otest/*') { continue }
+        if ($active -contains $cells[0] -and -not $script:UserProtected.ContainsKey($cells[2])) { [void]$out.Add($cells[2]) }
     }
     return $out.ToArray()
 }
@@ -890,7 +952,7 @@ function Write-LockFile {
             cursor   = [bool]$HarnessSet.cursor
         }
         protectedAssets = @('docs/ui-components.md', 'openspec/changes/')
-        files           = @(Get-ExpectedFiles -PackRoot $PackRoot -HarnessSet $HarnessSet | Sort-Object -Unique)
+        files           = @(Get-ExpectedFiles -PackRoot $PackRoot -TargetRoot $TargetRoot -HarnessSet $HarnessSet | Sort-Object -Unique)
     }
 
     $json = ($lock | ConvertTo-Json -Depth 5) + "`n"
@@ -1160,12 +1222,12 @@ function Test-Acceptance {
             if ([bool]$lock.harnesses.opencode -ne [bool]$HarnessSet.opencode) { Write-Fail 'lock.harnesses.opencode 与安装范围不一致' }
             if ([bool]$lock.harnesses.trae -ne [bool]$HarnessSet.trae) { Write-Fail 'lock.harnesses.trae 与安装范围不一致' }
             if ([bool]$lock.harnesses.cursor -ne [bool]$HarnessSet.cursor) { Write-Fail 'lock.harnesses.cursor 与安装范围不一致' }
-            if (@($lock.files | Where-Object { $_ -like '.agents/skills/*' }).Count -gt 0) {
-                Write-Fail 'onePress.lock 不应记录 .agents/skills 文件'
+            if (@($lock.files | Where-Object { $_ -like '.agents/skills/openspec-*' }).Count -gt 0) {
+                Write-Fail 'onePress.lock 不应记录 .agents/skills/openspec-* 文件'
             }
             # 2.6：lock.files 必须与 install-plan.tsv 派生集双向一致（多/少均 FAIL）。
             $lockActual = @($lock.files | Sort-Object -Unique)
-            $lockExpected = @(Get-ExpectedFiles -PackRoot $PackRoot -HarnessSet $HarnessSet | Sort-Object -Unique)
+            $lockExpected = @(Get-ExpectedFiles -PackRoot $PackRoot -TargetRoot $TargetRoot -HarnessSet $HarnessSet | Sort-Object -Unique)
             $lockExtra = @($lockActual | Where-Object { $lockExpected -notcontains $_ })
             $lockMissing = @($lockExpected | Where-Object { $lockActual -notcontains $_ })
             if ($lockExtra.Count -eq 0 -and $lockMissing.Count -eq 0) {
@@ -1219,7 +1281,7 @@ Write-Info "安装类型：$installKind"
 # -ReconcileLock：只重写 onePress.lock，不写资产、不做挂载、不跑 openspec init。
 if ($ReconcileLock) {
     if ($DryRun) {
-        Write-Info "would reconcile onePress.lock ($((Get-ExpectedFiles -PackRoot $packRoot -HarnessSet $harnessSet).Count) entries)"
+        Write-Info "would reconcile onePress.lock ($((Get-ExpectedFiles -PackRoot $packRoot -TargetRoot $targetRoot -HarnessSet $harnessSet).Count) entries)"
     }
     else {
         Write-LockFile -TargetRoot $targetRoot -Version $version -HarnessSet $harnessSet -PackRoot $packRoot
@@ -1277,6 +1339,7 @@ foreach ($item in $commandPlan) { $willWrite[$item.Target] = $true }
 
 if ($oldLock) {
     Remove-StaleFiles -TargetRoot $targetRoot -OldLock $oldLock -HarnessSet $harnessSet -WillWrite $willWrite -GitStatus $gitStatus
+    Remove-CursorFallback -TargetRoot $targetRoot -OldLock $oldLock -HarnessSet $harnessSet -GitStatus $gitStatus
 }
 
 foreach ($item in $plan) {

@@ -1,0 +1,4 @@
+.onepress/otest-runs/
+.onepress/otest/.auth/
+test-results/
+playwright-report/

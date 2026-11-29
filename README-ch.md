@@ -11,6 +11,8 @@ onePress 面向"没有专职设计师、由程序员主导"的团队，解决四
 
 首批支持四个 AI 编码环境：`.qoder/`、`.opencode/`、`.trae/` 与 `.cursor/`。安装零运行时依赖，任意具备文件读写能力的模型都能执行。
 
+Otest v2.4.5 新增四个独立入口（`/otest-init`、`/otest-run`、`/otest-triage`、`/otest-defect`），由零依赖 Node 22+ 内核驱动。Otest tooling 逻辑项共 22 项，包含 `scripts/onepress-otest.mjs`、`scripts/onepress-otest.sh`、`scripts/onepress-otest.ps1`、`scripts/gen-carrier-assets.mjs`、`otest/templates/otest.config.json`、`otest/templates/gitignore`、`otest/templates/playwright.config.ts`、`otest/templates/contracts/example.contract.ts`、`otest/templates/tests/otest/fixtures.ts`、`otest/templates/tests/otest/guard.spec.ts`、`otest/templates/tests/otest/seed.spec.ts`、`otest/templates/tests/otest/smoke/smoke.spec.ts` 与 `otest/templates/tests/otest/a11y/smoke.spec.ts`。
+
 ---
 
 ## 前置要求
@@ -21,6 +23,7 @@ onePress 面向"没有专职设计师、由程序员主导"的团队，解决四
 | OpenSpec CLI | `npm install -g @fission-ai/openspec@latest`（**>= 2.0.0**；1.x 环境请改用 onePress v1.1.0） |
 | UI 设计底座（可选增强） | `npm install -g ui-ux-pro-max-cli` + `uipro init --ai <harness> --offline`，或安装时传 `--ui-ux-pro-max install`（默认 `skip`）；缺失时输出 `SKIP` 并降级为手工填写契约，不阻断流程 |
 | AI 助手 | Qoder / OpenCode / Trae / Cursor / 任意具备文件读写与命令执行能力的 Agent |
+| Otest 运行时 | Node.js 22+；隔离重试验收要求 Playwright 1.62+ |
 
 ---
 

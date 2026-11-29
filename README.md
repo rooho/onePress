@@ -11,6 +11,8 @@ onePress targets teams with **no dedicated designer**, where developers drive th
 
 First-class support for four harnesses: `.qoder/`, `.opencode/`, `.trae/` and `.cursor/`. Zero runtime dependencies — any model with file read/write access can install it.
 
+Otest v2.4.5 adds four independent commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel. Otest tooling has 22 logical items, including `scripts/onepress-otest.mjs`, `scripts/onepress-otest.sh`, `scripts/onepress-otest.ps1`, `scripts/gen-carrier-assets.mjs`, `otest/templates/otest.config.json`, `otest/templates/gitignore`, `otest/templates/playwright.config.ts`, `otest/templates/contracts/example.contract.ts`, `otest/templates/tests/otest/fixtures.ts`, `otest/templates/tests/otest/guard.spec.ts`, `otest/templates/tests/otest/seed.spec.ts`, `otest/templates/tests/otest/smoke/smoke.spec.ts`, and `otest/templates/tests/otest/a11y/smoke.spec.ts`.
+
 ---
 
 ## Prerequisites
@@ -21,6 +23,7 @@ First-class support for four harnesses: `.qoder/`, `.opencode/`, `.trae/` and `.
 | OpenSpec CLI | `npm install -g @fission-ai/openspec@latest` (**>= 2.0.0**; on 1.x use onePress v1.1.0 instead) |
 | UI design foundation (optional) | `npm install -g ui-ux-pro-max-cli` + `uipro init --ai <harness> --offline`, or pass `--ui-ux-pro-max install` at install time (default `skip`); when absent it reports `SKIP` and falls back to hand-filled contracts |
 | AI assistant | Qoder / OpenCode / Trae / Cursor / any agent with file and command access |
+| Otest runtime | Node.js 22+; Playwright 1.62+ for isolated-retry acceptance |
 
 ---
 
