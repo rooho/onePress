@@ -66,6 +66,8 @@ done
 # 遥测埋点：任何退出路径都写 1 条事件；失败静默，不改变退出码。
 _telemetry_on_exit() {
   local rc=$?
+  # --range / --churn 只读台账，不执行验证；写 verify.finish 会伪造 verified_changes。
+  [ -z "${MODE:-}" ] || return 0
   local status=pass
   [ "$rc" -eq 0 ] || status=fail
   local -a change_arg=()
@@ -140,6 +142,9 @@ if [ "$MODE" = "range" ]; then
 fi
 
 if [ "$MODE" = "churn" ]; then
+  churn_total="$(ledger_rows | awk -F'\t' '
+    { f = $1; sub(/:[0-9]+(-[0-9]+)?$/, "", f); if (!(f in seen)) { seen[f] = 1; n++ } }
+    END { print n + 0 }')"
   hot="$(ledger_rows | awk -F'\t' '{ f = $1; sub(/:[0-9]+(-[0-9]+)?$/, "", f); seen[f SUBSEP $2] = 1; file[f] = 1 }
     END {
       for (f in file) {
@@ -152,14 +157,14 @@ if [ "$MODE" = "churn" ]; then
     hot_count="$(printf '%s\n' "$hot" | grep -c . || true)"
     bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit churn.finish \
       --status fail --change "${CHANGE##*/}" \
-      --payload "{\"failed\":${hot_count:-0}}" >/dev/null 2>&1 || true
+      --payload "{\"failed\":${hot_count:-0},\"total\":${churn_total:-0}}" >/dev/null 2>&1 || true
     while IFS=$'\t' read -r f n rounds; do
       err "churn: $f appears in $n rounds ($rounds); stop patching and rewrite the module with a boundary matrix"
     done <<< "$hot"
     exit 1
   fi
   bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" emit churn.finish \
-    --status pass --change "${CHANGE##*/}" --payload '{"failed":0}' >/dev/null 2>&1 || true
+    --status pass --change "${CHANGE##*/}" --payload "{\"failed\":0,\"total\":${churn_total:-0}}" >/dev/null 2>&1 || true
   printf 'churn: no file reaches 3 rounds\n'
   exit 0
 fi

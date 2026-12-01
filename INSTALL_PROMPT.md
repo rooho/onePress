@@ -268,7 +268,7 @@ rules:
 
 ```json
 {
-  "version": "2.4.5",
+  "version": "2.4.6",
   "installedAt": "2026-11-16T00:00:00Z",
   "harnesses": {
     "qoder": true,

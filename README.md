@@ -11,7 +11,7 @@ onePress targets teams with **no dedicated designer**, where developers drive th
 
 First-class support for four harnesses: `.qoder/`, `.opencode/`, `.trae/` and `.cursor/`. Zero runtime dependencies — any model with file read/write access can install it.
 
-Otest v2.4.5 adds four independent commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel. Otest tooling has 22 logical items, including `scripts/onepress-otest.mjs`, `scripts/onepress-otest.sh`, `scripts/onepress-otest.ps1`, `scripts/gen-carrier-assets.mjs`, `otest/templates/otest.config.json`, `otest/templates/gitignore`, `otest/templates/playwright.config.ts`, `otest/templates/contracts/example.contract.ts`, `otest/templates/tests/otest/fixtures.ts`, `otest/templates/tests/otest/guard.spec.ts`, `otest/templates/tests/otest/seed.spec.ts`, `otest/templates/tests/otest/smoke/smoke.spec.ts`, and `otest/templates/tests/otest/a11y/smoke.spec.ts`.
+Otest v2.4.6 adds four independent commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel. Otest tooling has 22 logical items, including `scripts/onepress-otest.mjs`, `scripts/onepress-otest.sh`, `scripts/onepress-otest.ps1`, `scripts/gen-carrier-assets.mjs`, `otest/templates/otest.config.json`, `otest/templates/gitignore`, `otest/templates/playwright.config.ts`, `otest/templates/contracts/example.contract.ts`, `otest/templates/tests/otest/fixtures.ts`, `otest/templates/tests/otest/guard.spec.ts`, `otest/templates/tests/otest/seed.spec.ts`, `otest/templates/tests/otest/smoke/smoke.spec.ts`, and `otest/templates/tests/otest/a11y/smoke.spec.ts`.
 
 ---
 

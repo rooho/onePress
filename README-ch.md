@@ -11,7 +11,7 @@ onePress 面向"没有专职设计师、由程序员主导"的团队，解决四
 
 首批支持四个 AI 编码环境：`.qoder/`、`.opencode/`、`.trae/` 与 `.cursor/`。安装零运行时依赖，任意具备文件读写能力的模型都能执行。
 
-Otest v2.4.5 新增四个独立入口（`/otest-init`、`/otest-run`、`/otest-triage`、`/otest-defect`），由零依赖 Node 22+ 内核驱动。Otest tooling 逻辑项共 22 项，包含 `scripts/onepress-otest.mjs`、`scripts/onepress-otest.sh`、`scripts/onepress-otest.ps1`、`scripts/gen-carrier-assets.mjs`、`otest/templates/otest.config.json`、`otest/templates/gitignore`、`otest/templates/playwright.config.ts`、`otest/templates/contracts/example.contract.ts`、`otest/templates/tests/otest/fixtures.ts`、`otest/templates/tests/otest/guard.spec.ts`、`otest/templates/tests/otest/seed.spec.ts`、`otest/templates/tests/otest/smoke/smoke.spec.ts` 与 `otest/templates/tests/otest/a11y/smoke.spec.ts`。
+Otest v2.4.6 新增四个独立入口（`/otest-init`、`/otest-run`、`/otest-triage`、`/otest-defect`），由零依赖 Node 22+ 内核驱动。Otest tooling 逻辑项共 22 项，包含 `scripts/onepress-otest.mjs`、`scripts/onepress-otest.sh`、`scripts/onepress-otest.ps1`、`scripts/gen-carrier-assets.mjs`、`otest/templates/otest.config.json`、`otest/templates/gitignore`、`otest/templates/playwright.config.ts`、`otest/templates/contracts/example.contract.ts`、`otest/templates/tests/otest/fixtures.ts`、`otest/templates/tests/otest/guard.spec.ts`、`otest/templates/tests/otest/seed.spec.ts`、`otest/templates/tests/otest/smoke/smoke.spec.ts` 与 `otest/templates/tests/otest/a11y/smoke.spec.ts`。
 
 ---
 

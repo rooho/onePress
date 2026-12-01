@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "onePress",
-  "version": "2.4.5",
+  "version": "2.4.6",
   "schema_version": 8,
   "schema": {
     "name": "superspec",
@@ -33,6 +33,7 @@
       "verify-design-lint.sh",
       "verify-plan-lint.sh",
       "verify-evidence-lint.sh",
+      "verify-evidence-parser.sh",
       "verify-review-lint.sh",
       "verify-verify.sh",
       "verify-installer-config.sh",

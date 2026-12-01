@@ -17,7 +17,7 @@
 #   ./install.sh --source "" --repo https://github.com/rooho/onePress.git --ref main
 set -eo pipefail
 
-# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.4.5
+# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.4.6
 HARNESS="auto"
 SOURCE=""
 TARGET=""

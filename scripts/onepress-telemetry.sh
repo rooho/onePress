@@ -57,9 +57,10 @@ REASON_CONFIG="config"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STORAGE_DIR="$HOME/.onepress"
 TELEMETRY_DIR="$STORAGE_DIR/telemetry"
-# 只读/测试场景可用 ONEPRESS_TELEMETRY_ROOT 整体替换遥测根目录。
+# 只读/测试场景可用 ONEPRESS_TELEMETRY_ROOT 同时隔离遥测与匿名状态。
 if [ -n "${ONEPRESS_TELEMETRY_ROOT:-}" ]; then
-  TELEMETRY_DIR="${ONEPRESS_TELEMETRY_ROOT%/}"
+  STORAGE_DIR="${ONEPRESS_TELEMETRY_ROOT%/}"
+  TELEMETRY_DIR="$STORAGE_DIR"
 fi
 SPOOL_DIR="$TELEMETRY_DIR/spool"
 
@@ -859,42 +860,44 @@ spool_lines() {
   done
 }
 
-# event_key —— 从 stdin 事件行提取去重键 install_id|ts|event|step|round|payload。
+# event_key —— 从 stdin 事件行提取去重键 install_id|ts|event|change|step|round|payload。
 event_key() {
   awk '
-    function key(line,   id, ts, ev, st, r, ix, pl) {
-      id = ""; ts = ""; ev = ""; st = ""; r = ""; pl = ""
+    function key(line,   id, ts, ev, ch, st, r, ix, pl) {
+      id = ""; ts = ""; ev = ""; ch = ""; st = ""; r = ""; pl = ""
       if (match(line, /"install_id":"[^"]*"/)) id = substr(line, RSTART + 14, RLENGTH - 15)
       if (match(line, /"ts":"[^"]*"/)) ts = substr(line, RSTART + 6, RLENGTH - 7)
       if (match(line, /"event":"[^"]*"/)) ev = substr(line, RSTART + 9, RLENGTH - 10)
+      if (match(line, /"change":"[^"]*"/)) ch = substr(line, RSTART + 10, RLENGTH - 11)
       if (match(line, /"step":"[^"]*"/)) st = substr(line, RSTART + 8, RLENGTH - 9)
       if (match(line, /"round":[0-9]+/)) r = substr(line, RSTART + 8, RLENGTH - 8)
       ix = index(line, "\"payload\":")
       if (ix > 0) {
         pl = substr(line, ix)
-        sub(/,"truncated":[a-z]+\}$/, "}", pl)
+        sub(/,"truncated":[a-z]+}$/, "}", pl)
       }
-      return id "|" ts "|" ev "|" st "|" r "|" pl
+      return id "|" ts "|" ev "|" ch "|" st "|" r "|" pl
     }
     { print key($0) }'
 }
 
-# dedupe_by_key —— 按去重键（install_id|ts|event|step|round|payload）只保留首次出现的事件行。
+# dedupe_by_key —— 按去重键（install_id|ts|event|change|step|round|payload）只保留首次出现的事件行。
 dedupe_by_key() {
   awk '
-    function key(line,   id, ts, ev, st, r, ix, pl) {
-      id = ""; ts = ""; ev = ""; st = ""; r = ""; pl = ""
+    function key(line,   id, ts, ev, ch, st, r, ix, pl) {
+      id = ""; ts = ""; ev = ""; ch = ""; st = ""; r = ""; pl = ""
       if (match(line, /"install_id":"[^"]*"/)) id = substr(line, RSTART + 14, RLENGTH - 15)
       if (match(line, /"ts":"[^"]*"/)) ts = substr(line, RSTART + 6, RLENGTH - 7)
       if (match(line, /"event":"[^"]*"/)) ev = substr(line, RSTART + 9, RLENGTH - 10)
+      if (match(line, /"change":"[^"]*"/)) ch = substr(line, RSTART + 10, RLENGTH - 11)
       if (match(line, /"step":"[^"]*"/)) st = substr(line, RSTART + 8, RLENGTH - 9)
       if (match(line, /"round":[0-9]+/)) r = substr(line, RSTART + 8, RLENGTH - 8)
       ix = index(line, "\"payload\":")
       if (ix > 0) {
         pl = substr(line, ix)
-        sub(/,"truncated":[a-z]+\}$/, "}", pl)
+        sub(/,"truncated":[a-z]+}$/, "}", pl)
       }
-      return id "|" ts "|" ev "|" st "|" r "|" pl
+      return id "|" ts "|" ev "|" ch "|" st "|" r "|" pl
     }
     {
       k = key($0)
@@ -1038,30 +1041,39 @@ report_surface() {
         if (!has_round || r > max_round) max_round = r
         has_round = 1
       }
-      if (ev == "churn.finish") { n_churn++; if (st != "pass") n_churn_bad++ }
+      if (ev == "churn.finish") {
+        cf = 0; ct = 0
+        if (match($0, /"failed":[0-9]+/)) cf = substr($0, RSTART + 9, RLENGTH - 9) + 0
+        if (match($0, /"total":[0-9]+/)) ct = substr($0, RSTART + 8, RLENGTH - 8) + 0
+        if (ct > 0) { churn_total += ct; churn_failed += cf }
+      }
       if (ev == "tdd.finish") {
         has_tdd = 1
         if (match($0, /"passed":[0-9]+/)) tpass += substr($0, RSTART + 9, RLENGTH - 9) + 0
         if (match($0, /"failed":[0-9]+/)) tfail += substr($0, RSTART + 9, RLENGTH - 9) + 0
       }
-      if (ch == "") next
+      if (ch == "" || length(ch) > 96 || ch !~ /^[a-z0-9][a-z0-9-]*$/) next
       n_attr++
       if (!(ch in seen)) { seen[ch] = 1; n_changes++ }
       if (match($0, /"ts":"[^"]*"/)) ts = substr($0, RSTART + 6, RLENGTH - 7)
-      if (ts != "" && (first_ts == "" || ts < first_ts)) first_ts = ts
+      # 最早事件按绝对时间比较；字符串字典序在混合时区偏移下会错算窗口。
+      if (ts != "") {
+        e = epoch_seconds(ts)
+        if (e > 0 && (first_epoch == 0 || e < first_epoch)) first_epoch = e
+      }
       if (ev == "verify.finish" && st == "pass" && !(ch in vseen)) { vseen[ch] = 1; n_verified++ }
     }
     END {
       wd = 0
-      if (first_ts != "") {
-        a = epoch_seconds(first_ts); b = epoch_seconds(now)
-        if (a > 0 && b > a) wd = int((b - a) / 86400)
+      if (first_epoch > 0) {
+        b = epoch_seconds(now)
+        if (b > first_epoch) wd = int((b - first_epoch) / 86400)
       }
       printf "live_events %d\nlive_changes %d\nverified_changes %d\nwindow_days %d\n", \
         n_attr + 0, n_changes + 0, n_verified + 0, wd
       if (has_round) printf "review_rounds %d\n", max_round
       else printf "review_rounds null\n"
-      if (n_churn > 0) printf "churn_rate %.1f\n", n_churn_bad * 100 / n_churn
+      if (churn_total > 0) printf "churn_rate %.1f\n", churn_failed * 100 / churn_total
       else printf "churn_rate null\n"
       if (tpass + tfail > 0) printf "tdd_coverage %.1f\n", tpass * 100 / (tpass + tfail)
       else printf "tdd_coverage null\n"

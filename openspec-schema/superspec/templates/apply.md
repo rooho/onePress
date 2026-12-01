@@ -37,13 +37,17 @@
 
 ## TDD Evidence
 
-> Paste real output only. No speculative wording.
+> Paste real output only. No speculative wording. This table is the single
+> authoritative statistics area: when it exists, legacy `- [x] N.N` blocks
+> are ignored. `Status` must be `PASS`, `FAIL`, or `N/A`; `PASS` needs
+> explicit RED and GREEN evidence, `N/A` needs a reason.
 
-| Task | RED (failing test + exit code) | GREEN (passing run) | REFACTOR (final run) |
+| Task | Status | RED | GREEN |
 |---|---|---|---|
-| `<task id>` | `<test name; exit code>` | `<command; exit code>` | `<command; exit code>` |
+| `<task id>` | `PASS` | `<failing test name; exit code>` | `<passing command; exit code>` |
+| `<task id>` | `N/A` | `<reason: docs/config only>` | `—` |
 
-**TDD exceptions** (docs/config-only tasks):
+**TDD exceptions** (optional, docs/config-only tasks):
 
 - `<task id>`: `TDD: N/A (<reason>)`
 

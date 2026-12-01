@@ -26,6 +26,8 @@ EOF
 CHANGE_DIR=""
 REPORT=""
 LEGACY=0
+TDD_COUNTS=""
+TDD_COUNTS_VALID=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -72,22 +74,144 @@ evidence_round() {
   printf '%s' "$round"
 }
 
-# tdd_counts <apply.md> —— 按任务块统计 passed/failed/skipped。
-# 含 RED+GREEN 记 passed；只有 GREEN 无 RED 记 failed；TDD: N/A 记 skipped。
+# tdd_counts <apply.md> —— 统计 passed/failed/skipped。
+# 优先读取唯一 TDD Evidence 表；历史四列表按兼容模式读取。
+# 没有统计表时回退到旧编号任务块。歧义输入返回非零，不发射猜测计数。
 tdd_counts() {
   [ -f "$1" ] || return 0
   awk '
-    function flush() {
+    function trim(s) {
+      gsub(/^[[:space:]\r]+|[[:space:]\r]+$/, "", s)
+      return s
+    }
+    function clean(s) {
+      s = trim(s)
+      gsub(/^`|`$/, "", s)
+      return trim(s)
+    }
+    function fail(message) {
+      printf "[tdd-evidence] %s\n", message > "/dev/stderr"
+      invalid = 1
+      exit 1
+    }
+    function has_evidence(s) {
+      s = clean(s)
+      if (s == "" || s == "—" || s == "-" || s == "N/A" || tolower(s) == "none") return 0
+      if (tolower(s) ~ /应该能通过|看起来正确|看起来没问题|理论上(能|可以|应该)|probably|should pass|looks (good|correct)/) return 0
+      return 1
+    }
+    function count_structured(task, status, red, green) {
+      status = toupper(status)
+      if (status == "PASS") {
+        if (!has_evidence(red) || !has_evidence(green)) fail("PASS task " task " requires explicit RED/GREEN evidence")
+        passed++
+      } else if (status == "FAIL") {
+        failed++
+      } else if (status == "N/A") {
+        if (!has_evidence(red) && !has_evidence(green)) fail("N/A task " task " requires a reason")
+        skipped++
+      } else {
+        fail("invalid status for task " task ": " status)
+      }
+    }
+    function flush_legacy() {
       if (block == "") return
-      if (block ~ /TDD:[ ]*N\/A/) skipped++
-      else if (block ~ /RED:/ && block ~ /GREEN:/) passed++
-      else if (block ~ /GREEN:/) failed++
+      legacy_blocks[++n_legacy] = block
       block = ""
     }
-    /^- \[[ x]\] [0-9]/ { flush(); block = $0; next }
+    # count_legacy —— 只有不存在权威统计表时才调用；按任务号查重后计数。
+    function count_legacy(   i, b, id) {
+      for (i = 1; i <= n_legacy; i++) {
+        b = legacy_blocks[i]
+        id = b
+        sub(/^- \[[ x]\] /, "", id)
+        sub(/[[:space:]].*$/, "", id)
+        if (id != "") {
+          if (id in l_seen) fail("duplicate task id: " id)
+          l_seen[id] = 1
+        }
+        if (b ~ /TDD:[ ]*N\/A/) l_skipped++
+        else if (b ~ /RED:/ && b ~ /GREEN:/) l_passed++
+        else if (b ~ /GREEN:/) l_failed++
+      }
+    }
+    /^##[[:space:]]+TDD Evidence[[:space:]]*$/ {
+      if (tdd_headings > 0) fail("multiple TDD Evidence sections")
+      tdd_headings++
+      in_tdd = 1
+      in_table = 0
+      in_exceptions = 0
+      next
+    }
+    /^##[[:space:]]/ && in_tdd {
+      in_tdd = 0
+      in_table = 0
+      in_exceptions = 0
+    }
+    in_tdd && /^\*\*TDD exceptions/ {
+      in_exceptions = 1
+      in_table = 0
+      next
+    }
+    in_exceptions && /TDD:[ ]*N\/A/ { x_skipped++; next }
+    in_tdd && !in_exceptions && /^[[:space:]]*Task[[:space:]]*\|/ {
+      fail("TDD Evidence table header must start with a pipe")
+    }
+    in_tdd && !in_exceptions && /^\|/ {
+      n = split($0, cells, /\|/)
+      count = n - 2
+      first = clean(cells[2])
+      if (first == "Task") {
+        if (table_kind != "") fail("multiple TDD Evidence tables")
+        if (count == 4 && clean(cells[3]) == "Status" && clean(cells[4]) == "RED" && clean(cells[5]) == "GREEN") {
+          table_kind = "structured"
+        } else if (count == 4 && clean(cells[3]) ~ /^RED/ && clean(cells[4]) ~ /^GREEN/ && clean(cells[5]) ~ /^REFACTOR/) {
+          table_kind = "historical"
+        } else {
+          fail("invalid TDD Evidence table columns (expected Task, Status, RED, GREEN)")
+        }
+        in_table = 1
+        next
+      }
+      if (table_kind == "" && count == 4 && clean(cells[3]) == "Status") {
+        fail("unrecognized TDD Evidence table header: first column must be Task")
+      }
+      if (table_kind == "" || !in_table) next
+      if (clean(cells[2]) ~ /^:?-+:?$/ && clean(cells[3]) ~ /^:?-+:?$/) next
+      if (count != 4) fail("invalid TDD Evidence table row columns")
+      task = clean(cells[2])
+      if (task == "") fail("empty task id in TDD Evidence table")
+      if (task in seen) fail("duplicate task id: " task)
+      seen[task] = 1
+      if (table_kind == "structured") {
+        count_structured(task, clean(cells[3]), clean(cells[4]), clean(cells[5]))
+      } else {
+        red = clean(cells[3])
+        green = clean(cells[4])
+        if (red ~ /TDD:[ ]*N\/A/) skipped++
+        else if (has_evidence(red) && has_evidence(green)) passed++
+        else if (has_evidence(green)) failed++
+        else fail("historical task " task " requires RED/GREEN evidence")
+      }
+      next
+    }
+    in_tdd && table_kind != "" && in_table && $0 !~ /^\|/ && $0 !~ /^[[:space:]]*$/ { in_table = 0 }
+    /^- \[[ x]\] [0-9]/ { flush_legacy(); block = $0; next }
     { if (block != "") block = block "\n" $0 }
-    END { flush(); printf "%d %d %d\n", passed + 0, failed + 0, skipped + 0 }
-  ' "$1" 2>/dev/null
+    END {
+      if (invalid) exit 1
+      if (table_kind == "") {
+        flush_legacy()
+        count_legacy()
+        passed = l_passed
+        failed = l_failed
+        skipped = l_skipped + x_skipped
+      } else {
+        skipped += x_skipped
+      }
+      printf "%d %d %d\n", passed + 0, failed + 0, skipped + 0
+    }
+  ' "$1"
 }
 
 # 遥测埋点：任何退出路径都写 1 条事件；失败静默，不改变退出码。
@@ -104,16 +228,11 @@ _telemetry_on_exit() {
   bash "${BASH_SOURCE[0]%/*}/onepress-telemetry.sh" "${args[@]}" >/dev/null 2>&1 || true
 
   # apply.md 缺失时不发 tdd.finish（无 TDD 记录不等于覆盖率 0）。
-  local apply=""
-  [ -n "${CHANGE_DIR:-}" ] && apply="$CHANGE_DIR/apply.md"
-  [ -f "$apply" ] || return 0
-  local counts="" passed=0 failed=0 skipped=0 tdd_status=pass
-  counts="$(tdd_counts "$apply")"
-  if [ -n "$counts" ]; then
-    read -r passed failed skipped <<EOF
-$counts
+  [ "${TDD_COUNTS_VALID:-0}" = "1" ] || return 0
+  local passed=0 failed=0 skipped=0 tdd_status=pass
+  read -r passed failed skipped <<EOF
+$TDD_COUNTS
 EOF
-  fi
   [ "${failed:-0}" -gt 0 ] && tdd_status=fail
   local -a targs=(emit tdd.finish --status "$tdd_status" --change "$(basename "$CHANGE_DIR")"
     --payload "{\"passed\":${passed:-0},\"failed\":${failed:-0},\"skipped\":${skipped:-0}}")
@@ -139,6 +258,12 @@ fi
 if [ ! -f "$REPORT" ]; then
   printf '[FAIL] verification-evidence.md not found: %s\n' "$REPORT" >&2
   exit 1
+fi
+if [ -f "$CHANGE_DIR/apply.md" ]; then
+  if ! TDD_COUNTS="$(tdd_counts "$CHANGE_DIR/apply.md")"; then
+    exit 1
+  fi
+  TDD_COUNTS_VALID=1
 fi
 
 TEXT="$(tr -d '\r' < "$REPORT")"

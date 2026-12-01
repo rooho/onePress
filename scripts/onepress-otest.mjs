@@ -30,7 +30,7 @@ export class OtestError extends Error {
 
 async function exists(path) { try { await access(path); return true; } catch { return false; } }
 
-function assertNode22(nodeVersion = process.versions.node) {
+export function assertNode22(nodeVersion = process.versions.node) {
   const major = Number(nodeVersion.split('.')[0]);
   if (!Number.isFinite(major) || major < 22) throw new OtestError(`Node 22+ is required (got ${nodeVersion})`);
 }
