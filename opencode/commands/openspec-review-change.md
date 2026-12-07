@@ -20,7 +20,7 @@ description: "[internal] 编码前双轨设计评审门禁（Track A 架构不�
 3. UI 信号判定：`x-review-tracks` 含 `ui`，或 `tasks.md` / `design.md` 出现 `.vue` / `.tsx` / `.jsx` / `.css` / `.scss` 扩展名。
    - 有信号 → `Tracks: A+B`，继续 Track B。
    - 无 UI 信号 MUST NOT 生成 `ui-spec.md` 与 `sandbox-preview.html`；`Track B` 记为 `N/A (no ui signal)`。
-4. 读评分表 `openspec/schemas/superspec/templates/review-rubric.md`（唯一来源，不得复制锚点）。
+4. 读评分表 `openspec/schemas/onepress-v26/templates/review-rubric.md`（唯一来源，不得复制锚点）。
 5. `Round` = `.review/round-*.md` 数量 + 1；`Round-Cap` 按 tier 取 2 / 3。
 
 ## 2. Track A：冷上下文架构评审
@@ -72,7 +72,7 @@ description: "[internal] 编码前双轨设计评审门禁（Track A 架构不�
 ## 7. 写评审记录
 
 - 仅当 `P0 = 0`、`P1 = 0`（Track B 还需人类 `Review-Status: APPROVED`）时，才写 `openspec/changes/<change>/review.md`。
-- `review.md` 使用 `openspec/schemas/superspec/templates/review.md`，必须包含 `Result` / `Tier` / `Tracks` / `Round` / `Round-Cap` / `Saturation` / `P0`–`P3` / 哈希 / `Reviewed-At`。
+- `review.md` 使用 `openspec/schemas/onepress-v26/templates/review.md`，必须包含 `Result` / `Tier` / `Tracks` / `Round` / `Round-Cap` / `Saturation` / `P0`–`P3` / 哈希 / `Reviewed-At`。
 - FAIL 与 `ESCALATE` 轮次 MUST NOT 生成 `review.md`；已有旧 `review.md` MUST 删除，避免 DAG 误放行。
 - `review.md` 是 `review` 工件的产物；存在即表示 apply 解锁。
 - 项目级台账 `openspec/review-learnings.md` 只能由人类裁决后手工写入；Agent MUST NOT 自动追加或学习。

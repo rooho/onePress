@@ -1004,38 +1004,13 @@ count_lines() { awk 'END { print NR + 0 }'; }
 report_live_lines() { report_events "$1" | grep -F '"source":"live"' || true; }
 report_legacy_lines() { report_events "$1" | grep -v -F '"source":"live"' || true; }
 
-# report_surface <now-ts> —— 从 stdin 的 live 事件行计算观测门与 M2 指标。
+# report_surface —— 从 stdin 的 live 事件行聚合 M2 指标。
 report_surface() {
-  awk -v now="$1" '
-    function civil_days(y, m, d,   era, yoe, doy, doe) {
-      if (m <= 2) y -= 1
-      era = int((y >= 0 ? y : y - 399) / 400)
-      yoe = y - era * 400
-      doy = int((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1
-      doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
-      return era * 146097 + doe - 719468
-    }
-    function epoch_seconds(ts,   y, mo, d, h, mi, s, tz, off) {
-      if (ts !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/) return 0
-      y = substr(ts, 1, 4) + 0; mo = substr(ts, 6, 2) + 0; d = substr(ts, 9, 2) + 0
-      h = substr(ts, 12, 2) + 0; mi = substr(ts, 15, 2) + 0; s = substr(ts, 18, 2) + 0
-      s = civil_days(y, mo, d) * 86400 + h * 3600 + mi * 60 + s
-      tz = substr(ts, 20, 1)
-      if (tz == "+" || tz == "-") {
-        off = (substr(ts, 21, 2) + 0) * 3600
-        if (substr(ts, 23, 1) == ":") off += (substr(ts, 24, 2) + 0) * 60
-        else off += (substr(ts, 23, 2) + 0) * 60
-        if (tz == "+") s -= off; else s += off
-      }
-      return s
-    }
+  awk '
     {
       if ($0 !~ /"source":"live"/) next
-      ev = ""; st = ""; ch = ""; ts = ""
+      ev = ""
       if (match($0, /"event":"[^"]*"/)) ev = substr($0, RSTART + 9, RLENGTH - 10)
-      if (match($0, /"status":"[^"]*"/)) st = substr($0, RSTART + 10, RLENGTH - 11)
-      if (match($0, /"change":"[^"]*"/)) ch = substr($0, RSTART + 10, RLENGTH - 11)
-      # M2 指标消费全部 live 事件；变更归属只影响观测门计数。
       if (ev == "review.round" && match($0, /"round":[0-9]+/)) {
         r = substr($0, RSTART + 8, RLENGTH - 8) + 0
         if (!has_round || r > max_round) max_round = r
@@ -1048,41 +1023,17 @@ report_surface() {
         if (ct > 0) { churn_total += ct; churn_failed += cf }
       }
       if (ev == "tdd.finish") {
-        has_tdd = 1
         if (match($0, /"passed":[0-9]+/)) tpass += substr($0, RSTART + 9, RLENGTH - 9) + 0
         if (match($0, /"failed":[0-9]+/)) tfail += substr($0, RSTART + 9, RLENGTH - 9) + 0
       }
-      if (ch == "" || length(ch) > 96 || ch !~ /^[a-z0-9][a-z0-9-]*$/) next
-      n_attr++
-      if (!(ch in seen)) { seen[ch] = 1; n_changes++ }
-      if (match($0, /"ts":"[^"]*"/)) ts = substr($0, RSTART + 6, RLENGTH - 7)
-      # 最早事件按绝对时间比较；字符串字典序在混合时区偏移下会错算窗口。
-      if (ts != "") {
-        e = epoch_seconds(ts)
-        if (e > 0 && (first_epoch == 0 || e < first_epoch)) first_epoch = e
-      }
-      if (ev == "verify.finish" && st == "pass" && !(ch in vseen)) { vseen[ch] = 1; n_verified++ }
     }
     END {
-      wd = 0
-      if (first_epoch > 0) {
-        b = epoch_seconds(now)
-        if (b > first_epoch) wd = int((b - first_epoch) / 86400)
-      }
-      printf "live_events %d\nlive_changes %d\nverified_changes %d\nwindow_days %d\n", \
-        n_attr + 0, n_changes + 0, n_verified + 0, wd
       if (has_round) printf "review_rounds %d\n", max_round
       else printf "review_rounds null\n"
       if (churn_total > 0) printf "churn_rate %.1f\n", churn_failed * 100 / churn_total
       else printf "churn_rate null\n"
       if (tpass + tfail > 0) printf "tdd_coverage %.1f\n", tpass * 100 / (tpass + tfail)
       else printf "tdd_coverage null\n"
-      rs = ""
-      if (n_changes < 5) rs = rs (rs == "" ? "" : ",") "live_changes<5"
-      if (n_attr < 29) rs = rs (rs == "" ? "" : ",") "live_events<29"
-      if (n_verified < 5) rs = rs (rs == "" ? "" : ",") "verified_changes<5"
-      if (wd < 14) rs = rs (rs == "" ? "" : ",") "window_days<14"
-      printf "reasons %s\n", rs
     }'
 }
 
@@ -1155,7 +1106,6 @@ cmd_report() {
   local r_p50="null" r_p90="null" since_json="null"
   local r_live=0 r_legacy=0 r_replay=0 live_only=0 mode="full"
   local r_review="null" r_churn="null" r_tdd="null"
-  local g_live_changes=0 g_verified=0 g_live_events=0 g_window=0 g_reasons="" g_met="false"
   local rp_available="0" rp_reason="" rp_changes=0 rp_ok=0 rp_total=0 rp_mean=0
   local rp_cov="0.0000" rp_unc=0
   local rp_fast_c=0 rp_fast_ok=0 rp_fast_total=0 rp_fast_mean="null"
@@ -1202,19 +1152,13 @@ EOF
   while read -r key val; do
     [ -n "$key" ] || continue
     case "$key" in
-      live_events)      g_live_events="$val" ;;
-      live_changes)     g_live_changes="$val" ;;
-      verified_changes) g_verified="$val" ;;
-      window_days)      g_window="$val" ;;
       review_rounds)    r_review="$val" ;;
       churn_rate)       r_churn="$val" ;;
       tdd_coverage)     r_tdd="$val" ;;
-      reasons)          g_reasons="$val" ;;
     esac
   done <<EOF
-$(report_live_lines "$since" | report_surface "$(normalize_ts "$(now_ts)")")
+$(report_live_lines "$since" | report_surface)
 EOF
-  [ -z "$g_reasons" ] && g_met="true"
   while read -r key val; do
     [ -n "$key" ] || continue
     case "$key" in
@@ -1274,10 +1218,7 @@ EOF
     done
     gate_json="$gate_json}"
   fi
-  local reasons_json="[]" replay_json="{\"available\":false}"
-  if [ -n "$g_reasons" ]; then
-    reasons_json="[\"$(printf '%s' "$g_reasons" | sed 's/,/","/g')\"]"
-  fi
+  local replay_json="{\"available\":false}"
   local tiers_json="{\"fast\":{\"changes\":$rp_fast_c,\"ok\":$rp_fast_ok,\"token_in_total\":$rp_fast_total,\"token_in_mean\":$rp_fast_mean},\"standard\":{\"changes\":$rp_standard_c,\"ok\":$rp_standard_ok,\"token_in_total\":$rp_standard_total,\"token_in_mean\":$rp_standard_mean},\"strict\":{\"changes\":$rp_strict_c,\"ok\":$rp_strict_ok,\"token_in_total\":$rp_strict_total,\"token_in_mean\":$rp_strict_mean}}"
   if [ "$rp_available" = "1" ]; then
     replay_json="{\"changes\":$rp_changes,\"ok\":$rp_ok,\"token_in_total\":$rp_total,\"token_in_mean\":$rp_mean,\"tier_coverage\":$rp_cov,\"tiers\":$tiers_json,\"unclassified\":$rp_unc,\"available\":true}"
@@ -1310,16 +1251,7 @@ EOF
     printf '    "tdd_coverage": %s\n' "$r_tdd"
     printf '  },\n'
     printf '  "gate_results": %s,\n' "$gate_json"
-    printf '  "replay_baseline": %s,\n' "$replay_json"
-    printf '  "observation_gate": {\n'
-    printf '    "met": %s,\n' "$g_met"
-    printf '    "live_changes": %s,\n' "$g_live_changes"
-    printf '    "verified_changes": %s,\n' "$g_verified"
-    printf '    "live_events": %s,\n' "$g_live_events"
-    printf '    "window_days": %s,\n' "$g_window"
-    printf '    "thresholds": {"min_live_changes": 5, "min_live_events": 29, "min_window_days": 14},\n'
-    printf '    "reasons": %s\n' "$reasons_json"
-    printf '  }\n'
+    printf '  "replay_baseline": %s\n' "$replay_json"
     printf '}\n'
   else
     # 未知率输出 null，不伪造 0.0%
@@ -1337,7 +1269,7 @@ EOF
     printf '| churn | %s |\n' "$r_churn"
     printf '| TDD 覆盖率 | %s |\n\n' "$r_tdd"
     printf '## Legacy\n\n'
-    printf -- '- legacy 事件数：%s（不参与 live 指标与观测门）\n\n' "$r_legacy"
+    printf -- '- legacy 事件数：%s（不参与 live 指标）\n\n' "$r_legacy"
     printf '## Replay\n\n'
     if [ "$rp_available" = "1" ]; then
       printf -- '- 基线变更：%s（成功 %s）\n' "$rp_changes" "$rp_ok"
@@ -1349,13 +1281,6 @@ EOF
     else
       printf -- '- 不可用（%s）\n\n' "${rp_reason:-missing}"
     fi
-    printf '## 观测门\n\n'
-    printf -- '- met：%s\n' "$g_met"
-    printf -- '- live_changes：%s（阈值 5）\n' "$g_live_changes"
-    printf -- '- live_events：%s（阈值 29）\n' "$g_live_events"
-    printf -- '- verified_changes：%s（阈值 5）\n' "$g_verified"
-    printf -- '- window_days：%s（阈值 14）\n' "$g_window"
-    printf -- '- reasons：%s\n' "${g_reasons:-none}"
   fi
   return 0
 }

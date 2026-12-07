@@ -18,7 +18,8 @@ export default defineConfig({
   outputDir: process.env.OTEST_TRACE_DIR || '.onepress/otest-runs/traces',
   retries: Number(process.env.OTEST_RETRIES || 2),
   ...(process.env.OTEST_RETRY_STRATEGY === 'isolated' ? { retryStrategy: 'isolated' as const } : {}),
-  reporter: [['list'], ['playwright-ctrf-json-reporter', { outputDir: process.env.OTEST_RUN_DIR || '.onepress/otest-runs', outputFile: 'ctrf-report.json' }], [quarantineReporter]],
+  // 终端 reporter 由 Otest CLI 以 --add-reporter=failures 追加；此处只保留全量报告。
+  reporter: [['playwright-ctrf-json-reporter', { outputDir: process.env.OTEST_RUN_DIR || '.onepress/otest-runs', outputFile: 'ctrf-report.json' }], [quarantineReporter]],
   metadata: { a11y },
   use: {
     baseURL: process.env.OTEST_BASE_URL,

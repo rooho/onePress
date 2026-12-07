@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# onepress-verify.sh — evidence orchestration for a superspec change.
+# onepress-verify.sh — evidence orchestration for a onepress-v26 change.
 #
 #   bash scripts/onepress-verify.sh --change openspec/changes/<name> \
 #        [--scope files|package|all] [--base <ref>] [--legacy]

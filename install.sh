@@ -17,7 +17,7 @@
 #   ./install.sh --source "" --repo https://github.com/rooho/onePress.git --ref main
 set -eo pipefail
 
-# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.4.6
+# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.6.0
 HARNESS="auto"
 SOURCE=""
 TARGET=""
@@ -131,7 +131,7 @@ test_pack_root() {
   [ -f "$path/qoder/skills/onepress-discipline/SKILL.md" ] || return 1
   [ -f "$path/trae/skills/onepress-discipline/SKILL.md" ] || return 1
   [ -f "$path/cursor/skills/onepress-discipline/SKILL.md" ] || return 1
-  [ -f "$path/openspec-schema/superspec/schema.yaml" ] || return 1
+  [ -f "$path/openspec-schema/onepress-v26/schema.yaml" ] || return 1
   return 0
 }
 
@@ -616,12 +616,12 @@ confirm_openspec_schema() {
 
   if [ ! -f "$cfg" ]; then
     if [ "$DRY_RUN" = 1 ]; then
-      info 'would create openspec/config.yaml (schema: superspec)'
+      info 'would create openspec/config.yaml (schema: onepress-v26)'
       return 0
     fi
     mkdir -p "$target/openspec"
     cat > "$cfg" <<'CFG_EOF'
-schema: superspec
+schema: onepress-v26
 
 context: |
   Tech stack: <以实际项目为准>
@@ -657,7 +657,7 @@ rules:
     - 必须执行一次冷上下文代码盲审，Critical 与 Important 必须为 0
     - 必须运行 scripts/onepress-evidence-lint.sh 并修复所有 FAIL
 CFG_EOF
-    ok 'openspec/config.yaml（新建，schema=superspec）'
+    ok 'openspec/config.yaml（新建，schema=onepress-v26）'
     return 0
   fi
 
@@ -669,7 +669,7 @@ CFG_EOF
     return 0
   fi
 
-  if [ "$current" = "superspec" ]; then
+  if [ "$current" = "onepress-v26" ]; then
     if ! grep -qE '^rules:' "$cfg" && grep -qE '^[[:space:]]+rules:[[:space:]]*$' "$cfg"; then
       if [ "$DRY_RUN" = 1 ]; then
         info 'would migrate openspec/config.yaml rules: nested(context) -> top-level'
@@ -678,7 +678,7 @@ CFG_EOF
       migrate_nested_rules "$cfg"
       ok 'openspec/config.yaml rules: nested(context) → top-level'
     else
-      info 'openspec/config.yaml schema=superspec ... OK'
+      info 'openspec/config.yaml schema=onepress-v26 ... OK'
     fi
     if [ "$DRY_RUN" = 0 ] && grep -qE '^rules:' "$cfg"; then
       ensure_rule_keys "$cfg"
@@ -687,7 +687,7 @@ CFG_EOF
   fi
 
   if [ "$DRY_RUN" = 1 ]; then
-    info "would set openspec/config.yaml schema: $current -> superspec"
+    info "would set openspec/config.yaml schema: $current -> onepress-v26"
     return 0
   fi
 
@@ -698,14 +698,14 @@ CFG_EOF
       cr = ""
       line = $0
       if (line ~ /\r$/) cr = "\r"
-      print "schema: superspec" cr
+      print "schema: onepress-v26" cr
       done = 1
       next
     }
     { print }
   ' "$cfg" > "$tmp"
   mv -f "$tmp" "$cfg"
-  info "openspec/config.yaml schema: $current → superspec（保留原换行与其余字段）"
+  info "openspec/config.yaml schema: $current → onepress-v26（保留原换行与其余字段）"
 }
 
 # OpenSpec CLI 版本门控：主版本 >= 2 才允许安装
@@ -756,7 +756,7 @@ ensure_skills() {
   fi
 
   local out
-  if ! out="$(cd "$target" && openspec init --tools "$tools_csv" --no-animation 2>&1)"; then
+  if ! out="$(cd "$target" && openspec init --tools "$tools_csv" --no-animation --no-copilot-cloud --scope project < /dev/null 2>&1)"; then
     warn "openspec init 失败：$(printf '%s' "$out" | tail -n 3)"
     return 0
   fi
@@ -1026,31 +1026,31 @@ run_acceptance() {
   step '④ 验收自检'
 
   local count=0 expected=0
-  expected="$(plan_pairs all | cut -f2 | grep -c '^openspec/schemas/superspec/' || true)"
-  if [ -d "$target/openspec/schemas/superspec" ]; then
-    count="$(find "$target/openspec/schemas/superspec" -type f | wc -l | tr -d ' ')"
+  expected="$(plan_pairs all | cut -f2 | grep -c '^openspec/schemas/onepress-v26/' || true)"
+  if [ -d "$target/openspec/schemas/onepress-v26" ]; then
+    count="$(find "$target/openspec/schemas/onepress-v26" -type f | wc -l | tr -d ' ')"
   fi
   if [ "$count" = "$expected" ]; then
-    info "openspec/schemas/superspec 共 $expected 文件（含 ui-spec.md / review.md / review-rubric.md / verification.md / code-reviewer.md）... OK"
+    info "openspec/schemas/onepress-v26 共 $expected 文件（含 ui-spec.md / review.md / review-rubric.md / verification.md / code-reviewer.md）... OK"
   else
-    bad "openspec/schemas/superspec 文件数应为 $expected，实际 $count"
+    bad "openspec/schemas/onepress-v26 文件数应为 $expected，实际 $count"
   fi
 
-  if [ -f "$target/openspec/schemas/superspec/schema.yaml" ]; then
+  if [ -f "$target/openspec/schemas/onepress-v26/schema.yaml" ]; then
     local fb_count
-    fb_count="$(grep -c 'SKILL FALLBACK' "$target/openspec/schemas/superspec/schema.yaml" 2>/dev/null || true)"
+    fb_count="$(grep -c 'SKILL FALLBACK' "$target/openspec/schemas/onepress-v26/schema.yaml" 2>/dev/null || true)"
     if [ "${fb_count:-0}" -ge 4 ]; then
       info "schema.yaml 技能兜底：$fb_count 处 SKILL FALLBACK ... OK"
     else
       bad "schema.yaml 只有 ${fb_count:-0} 处 SKILL FALLBACK（brainstorm/plan/apply/finalize 应各 1 处）"
     fi
-    grep -q 'onepress-plan-lint.sh' "$target/openspec/schemas/superspec/schema.yaml" \
+    grep -q 'onepress-plan-lint.sh' "$target/openspec/schemas/onepress-v26/schema.yaml" \
       || bad 'schema.yaml plan 指令未引用 onepress-plan-lint.sh'
-    grep -q 'Execution: OpenSpec apply' "$target/openspec/schemas/superspec/schema.yaml" \
+    grep -q 'Execution: OpenSpec apply' "$target/openspec/schemas/onepress-v26/schema.yaml" \
       || bad 'schema.yaml plan 指令缺少 Execution: OpenSpec apply 适配'
   fi
 
-  local plan_template="$target/openspec/schemas/superspec/templates/plan.md"
+  local plan_template="$target/openspec/schemas/onepress-v26/templates/plan.md"
   if [ -f "$plan_template" ]; then
     local plan_ok=1 kw
     for kw in '**Spec:**' '## Global Constraints' '## Review Focus' '## Evidence Map' '## File Structure' '**Files:**' '**Interfaces:**' '## Self-Review'; do
@@ -1133,22 +1133,22 @@ run_acceptance() {
   if [ -f "$target/scripts/onepress-verify.sh" ]; then
     bash -n "$target/scripts/onepress-verify.sh" || bad 'onepress-verify.sh 语法错误'
   fi
-  if grep -q 'id: verify-report' "$target/openspec/schemas/superspec/schema.yaml" 2>/dev/null; then
+  if grep -q 'id: verify-report' "$target/openspec/schemas/onepress-v26/schema.yaml" 2>/dev/null; then
     info 'schema.yaml verify-report 工件 ... OK'
   else
     bad 'schema.yaml 缺少 verify-report 工件'
   fi
-  if grep -q 'id: review' "$target/openspec/schemas/superspec/schema.yaml" 2>/dev/null; then
-    info 'schema.yaml review 工件 ... OK'
+  if grep -q 'id: review' "$target/openspec/schemas/onepress-v26/schema.yaml" 2>/dev/null; then
+    bad 'schema.yaml 仍含已退役的 review 工件'
   else
-    bad 'schema.yaml 缺少 review 工件'
+    info 'schema.yaml review 工件已退役 ... OK'
   fi
 
   if [ -f "$target/openspec/config.yaml" ]; then
-    if tr -d '\r' < "$target/openspec/config.yaml" | grep -qE '^schema:[[:space:]]*superspec[[:space:]]*$'; then
-      info 'openspec/config.yaml schema=superspec ... OK'
+    if tr -d '\r' < "$target/openspec/config.yaml" | grep -qE '^schema:[[:space:]]*onepress-v26[[:space:]]*$'; then
+      info 'openspec/config.yaml schema=onepress-v26 ... OK'
     else
-      bad 'openspec/config.yaml 的 schema 不是 superspec（十一工件序列 brainstorm→…→plan→review→apply→verify-report→verify→finalize 不可用）'
+      bad 'openspec/config.yaml 的 schema 不是 onepress-v26（工件序列 brainstorm→…→plan→apply→verify-report→verify→finalize 不可用）'
     fi
     if tr -d '\r' < "$target/openspec/config.yaml" | grep -qE '^rules:'; then
       local missing="" rule_key

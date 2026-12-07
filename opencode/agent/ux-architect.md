@@ -41,7 +41,7 @@ python3 .opencode/skills/ui-ux-pro-max/scripts/search.py "responsive dashboard l
 
 ## Step 3：输出 `openspec/changes/<change>/ui-spec.md`
 
-按 `openspec/schemas/superspec/templates/ui-spec.md` 填写七章节，全部必填，第 3 行固定为 `> Review-Status: PENDING`：
+按 `openspec/schemas/onepress-v26/templates/ui-spec.md` 填写七章节，全部必填，第 3 行固定为 `> Review-Status: PENDING`：
 
 1. **组件层级拆解**：页面 Pattern、Container 与 View 边界、复用组件。
 2. **Design Token 映射**：16 个语义色彩通道的 Light/Dark 取值；Google Fonts 主副字体配对（正文 16px / 行高 1.5）；`xs`–`3xl` 间距表；图标库与描边粗细。

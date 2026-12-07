@@ -4,9 +4,29 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CARRIERS = ['qoder', 'opencode', 'trae', 'cursor'];
 const COMMANDS = ['init', 'run', 'triage', 'defect'];
-const REFERENCES = ['readonly-guard-and-contracts.md', 'lane2-trace-cli-playbook.md', 'lane3-mcp-security-and-webmcp.md'];
+const SKILLS = [
+  {
+    name: 'onepress-otest',
+    references: ['readonly-guard-and-contracts.md', 'lane2-trace-cli-playbook.md', 'lane3-mcp-security-and-webmcp.md'],
+  },
+  {
+    name: 'onepress-ui-shadcn',
+    references: ['tokens-and-a11y.md'],
+  },
+];
+const REFERENCES = SKILLS[0].references;
+
+// 单一载体定义：claude 的投影落在仓库根 .claude/，其余四个落在 pack/<carrier>/。
+const CARRIERS = [
+  { name: 'claude', base: root => join(resolve(root, '..'), '.claude'), skill: true },
+  { name: 'cursor', base: root => join(resolve(root), 'cursor'), skill: true },
+  { name: 'qoder', base: root => join(resolve(root), 'qoder'), skill: false },
+  { name: 'opencode', base: root => join(resolve(root), 'opencode'), skill: false },
+  { name: 'trae', base: root => join(resolve(root), 'trae'), skill: false },
+];
+
+export const CARRIER_NAMES = CARRIERS.map(carrier => carrier.name);
 
 async function exists(path) { try { await readFile(path); return true; } catch { return false; } }
 
@@ -42,16 +62,15 @@ export async function validateSSOT(packRoot) {
   const expectedCommands = COMMANDS.map(name => `otest-${name}.md`).sort();
   for (const carrier of CARRIERS) {
     let names = [];
-    try { names = (await readdir(join(root, carrier, 'commands'))).filter(name => /^otest-.*\.md$/.test(name)).sort(); } catch { /* projections may not be generated yet */ }
-    if (names.join(',') !== expectedCommands.join(',')) errors.push(`extra or missing carrier projection: ${carrier}/commands (${names.join(', ')})`);
-  }
-  for (const [relativeDir, expected] of [
-    ['cursor/skills/onepress-otest', ['SKILL.md', 'references']],
-    ['cursor/skills/onepress-otest/references', [...REFERENCES].sort()]
-  ]) {
-    let names = [];
-    try { names = (await readdir(join(root, relativeDir))).sort(); } catch { /* projections may not be generated yet */ }
-    if (names.length && names.join(',') !== expected.join(',')) errors.push(`extra or missing carrier projection: ${relativeDir} (${names.join(', ')})`);
+    try { names = (await readdir(join(carrier.base(root), 'commands'))).filter(name => /^otest-.*\.md$/.test(name)).sort(); } catch { /* projections may not be generated yet */ }
+    if (names.length && names.join(',') !== expectedCommands.join(',')) errors.push(`extra or missing carrier projection: ${carrier.name}/commands (${names.join(', ')})`);
+    if (!carrier.skill) continue;
+    let skillNames = [];
+    try { skillNames = (await readdir(join(carrier.base(root), 'skills/onepress-otest'))).sort(); } catch { /* projections may not be generated yet */ }
+    if (skillNames.length && skillNames.join(',') !== 'SKILL.md,references') errors.push(`extra or missing carrier projection: ${carrier.name}/skills/onepress-otest (${skillNames.join(', ')})`);
+    let refNames = [];
+    try { refNames = (await readdir(join(carrier.base(root), 'skills/onepress-otest/references'))).sort(); } catch { /* projections may not be generated yet */ }
+    if (refNames.length && refNames.join(',') !== [...REFERENCES].sort().join(',')) errors.push(`extra or missing carrier projection: ${carrier.name}/skills/onepress-otest/references (${refNames.join(', ')})`);
   }
   return { ok: errors.length === 0, count: files.length, errors };
 }
@@ -60,17 +79,25 @@ export async function generateCarrierAssets(packRoot, check = false) {
   const root = resolve(packRoot);
   const validation = await validateSSOT(root);
   if (!validation.ok) throw new Error(validation.errors.join('; '));
+  for (const skill of SKILLS) {
+    if (!await exists(join(root, 'agents/skills', skill.name, 'SKILL.md'))) throw new Error(`missing SSOT skill: ${skill.name}`);
+  }
   const outputs = [];
   for (const carrier of CARRIERS) {
+    const base = carrier.base(root);
     for (const command of COMMANDS) {
       const source = join(root, 'shared/commands', `otest-${command}.md`);
-      const target = join(root, carrier, 'commands', `otest-${command}.md`);
+      const target = join(base, 'commands', `otest-${command}.md`);
       outputs.push([source, target]);
     }
+    if (!carrier.skill) continue;
+    for (const skill of SKILLS) {
+      const sourceDir = join(root, 'agents/skills', skill.name);
+      const targetDir = join(base, 'skills', skill.name);
+      outputs.push([join(sourceDir, 'SKILL.md'), join(targetDir, 'SKILL.md')]);
+      for (const ref of skill.references) outputs.push([join(sourceDir, 'references', ref), join(targetDir, 'references', ref)]);
+    }
   }
-  const cursorSkill = join(root, 'agents/skills/onepress-otest/SKILL.md');
-  outputs.push([cursorSkill, join(root, 'cursor/skills/onepress-otest/SKILL.md')]);
-  for (const ref of REFERENCES) outputs.push([join(root, 'agents/skills/onepress-otest/references', ref), join(root, 'cursor/skills/onepress-otest/references', ref)]);
   const changed = [];
   for (const [source, target] of outputs) {
     const content = await readFile(source, 'utf8');

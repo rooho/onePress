@@ -1,4 +1,4 @@
-﻿# onePress
+# onePress
 
 > OpenSpec × Superpowers × Tailwind/shadcn 的桥接方案包——用一段提示词把**整套前端工程流程**装进任意仓库。
 
@@ -55,7 +55,7 @@ Otest v2.4.6 新增四个独立入口（`/otest-init`、`/otest-run`、`/otest-t
 ./install.sh --ui-ux-pro-max install
 ```
 
-脚本一键做完六件事：**探测 harness → 分层写入 → 对齐 OpenSpec 配置 → 写 `onePress.lock` → 自检 → 输出报告**。其中"对齐配置"包括：`openspec/config.yaml` 不存在时创建（`schema: superspec`）、已存在但值不对时只改那一行（CRLF 也保留），以及 `.qoder/`、`.trae/`、`.cursor/` 的 `commands/` 为空时自动 `openspec init --tools <qoder|trae|cursor>` 生成命令。自检覆盖布局、逐字一致、schema 16 文件齐全、`schema: superspec`、顶层 `rules`、review 托管命令与挂载、命令非空且已挂载、lock 与安装范围一致；失败即中止并给出原因，退出码 `0` 成功 / `1` 失败。你不需要手动核对任何东西。
+脚本一键做完六件事：**探测 harness → 分层写入 → 对齐 OpenSpec 配置 → 写 `onePress.lock` → 自检 → 输出报告**。其中"对齐配置"包括：`openspec/config.yaml` 不存在时创建（`schema: onepress-v26`）、已存在但值不对时只改那一行（CRLF 也保留），以及 `.qoder/`、`.trae/`、`.cursor/` 的 `commands/` 为空时自动 `openspec init --tools <qoder|trae|cursor>` 生成命令。自检覆盖布局、逐字一致、schema 16 文件齐全、`schema: onepress-v26`、顶层 `rules`、review 托管命令与挂载、命令非空且已挂载、lock 与安装范围一致；失败即中止并给出原因，退出码 `0` 成功 / `1` 失败。你不需要手动核对任何东西。
 
 > 实测：`openspec init` 在 `config.yaml` 已存在时**不会覆盖它**，所以"先对齐配置、再 init、再挂载"的顺序是安全的；`-NoInit` / `--no-init` 可关闭自动 init。
 
@@ -100,7 +100,7 @@ Otest v2.4.6 新增四个独立入口（`/otest-init`、`/otest-run`、`/otest-t
 | `.cursor/skills/onepress-discipline/SKILL.md` | 十三条铁律 + TDD 纪律（Cursor 载体） | harness | 仅选中 Cursor |
 | `.cursor/commands/openspec-review-change.md` | onePress 托管评审命令（斜杠入口 `/op-review`） | harness | 仅选中 Cursor |
 | `.cursor/commands/openspec-finish-change.md` | onePress 托管组合收尾命令（内部命令；用户入口 `/op-finish`） | harness | 仅选中 Cursor |
-| `openspec/schemas/superspec/` | `schema.yaml` + 15 模板（共 16 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`） | harness | 始终 |
+| `openspec/schemas/onepress-v26/` | `schema.yaml` + 15 模板（共 16 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`） | harness | 始终 |
 | `onePress.lock` | 版本、安装范围与受保护资产清单 | harness | 始终 |
 | `docs/ui-components.md` | 组件注册表模板（四列，首次安装初始化为空表） | project | 始终 |
 
@@ -261,7 +261,7 @@ python3 .qoder/skills/ui-ux-pro-max/scripts/search.py "data table empty state sh
 
 ### 步骤 2：补全规划工件 `/op-continue` / `/op-ff`
 
-superspec 的 DAG 工件共 11 个，`/op-continue` **每次只产出一个**：
+onepress-v26 的 DAG 工件共 11 个，`/op-continue` **每次只产出一个**：
 
 ```text
 brainstorm → proposal → design → specs → tasks → plan → review → apply → verify-report → verify → finalize
@@ -407,13 +407,13 @@ openspec archive <name> --yes                   # 归档并同步 specs
 
 | 层级 | 资产 | 升级行为 |
 |------|------|----------|
-| harness（onePress 维护） | `commands/`、`skills/`、`opencode.json`、`openspec/schemas/superspec/` | 全量覆盖（先删旧再写入） |
+| harness（onePress 维护） | `commands/`、`skills/`、`opencode.json`、`openspec/schemas/onepress-v26/` | 全量覆盖（先删旧再写入） |
 | project（目标仓库独有） | `docs/ui-components.md`、`openspec/changes/` | 存在即跳过（Protect Local），永不覆盖 |
 | 本地修改 | 目标仓库中未提交的 harness 文件改动 | 检测到即提示并跳过 |
 
 升级 = 用新版本模板包重跑一次脚本（`.\install.ps1` / `./install.sh`），`onePress.lock` 里的 `version` 决定"全新安装 / 升级"；旧版本遗留的受管文件会按 lock 清单清理。lock 缺失或损坏 → 按全新安装处理，但项目级资产仍受保护。
 
-卸载：删除 `onePress.lock` 中 `protectedAssets` 之外的安装产物（`.opencode/`、`.qoder/skills/onepress-discipline/`、`.trae/skills/onepress-discipline/`、`.trae/commands/openspec-review-change.md`、`.trae/commands/openspec-finish-change.md`、`.cursor/skills/onepress-discipline/`、`openspec/schemas/superspec/`），保留 `docs/ui-components.md` 与 `openspec/changes/`；`.agents/skills/` 归 OpenSpec CLI 所有，卸载不删除（可执行 `openspec update` 去除引用行）。
+卸载：删除 `onePress.lock` 中 `protectedAssets` 之外的安装产物（`.opencode/`、`.qoder/skills/onepress-discipline/`、`.trae/skills/onepress-discipline/`、`.trae/commands/openspec-review-change.md`、`.trae/commands/openspec-finish-change.md`、`.cursor/skills/onepress-discipline/`、`openspec/schemas/onepress-v26/`），保留 `docs/ui-components.md` 与 `openspec/changes/`；`.agents/skills/` 归 OpenSpec CLI 所有，卸载不删除（可执行 `openspec update` 去除引用行）。
 
 ---
 
@@ -465,7 +465,7 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 │   ├── onepress-telemetry.ps1  # Windows 对等写入，锁冲突降级 spool（安装）
 │   ├── sandbox-preflight.spec.ts  # L1 预检（安装，依赖可选）
 │   └── onepress-registry-append.sh  # 按分区追加组件行（随包分发，手工运行）
-└── openspec-schema/superspec/   # 分发给目标仓库的 schema（16 文件，含 templates/ui-spec.md、review.md、review-ledger.md、review-rubric.md、verification.md 与 code-reviewer.md）
+└── openspec-schema/onepress-v26/   # 分发给目标仓库的 schema（16 文件，含 templates/ui-spec.md、review.md、review-ledger.md、review-rubric.md、verification.md 与 code-reviewer.md）
 ```
 
 > tooling 逻辑项计 **10** 项（`.ps1` 与同名 `.sh` 同计一项，`onepress-registry-append.sh` 为辅助脚本）：件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。`onepress-skills-prune.sh` 与 `onepress-skills-prune.ps1` 随其余 tooling 脚本一并安装，并在写入任何资产之前运行；`onepress-postdeploy.sh` 是部署后验证唯一入口（`run` / `register-defect` / `to-openspec` / `doctor`）。
@@ -480,7 +480,7 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 A：多半是稀疏检出路径与实际布局不符（cone 模式对不存在的路径静默空检出、不报错）。让它先 `git ls-tree -r --name-only HEAD` 核对真实布局，再 `git sparse-checkout disable` 全量检出（包体仅 KB 级）。这条已写进上面的安装提示词，正常情况下它会自己兜住。
 
 **Q：没装 Superpowers 插件，`/op-continue` 卡在 plan 步骤报 `superpowers:writing-plans` 不可用？**
-A：1.0.4 起 superspec 的 Superpowers 技能引用全部带内联兜底（brainstorm / plan / apply 2c / finalize 四处），技能缺失时 AI 会按兜底步骤自行产出 `plan.md`（含 Spec / Global Constraints / Review Focus / Evidence Map / File Structure / Files / Interfaces / Self-Review），不会中断。旧版本（schema version ≤ 5）升级重装即可；生成后运行 `bash scripts/onepress-plan-lint.sh --change <change>` 自检。
+A：1.0.4 起 onepress-v26 的 Superpowers 技能引用全部带内联兜底（brainstorm / plan / apply 2c / finalize 四处），技能缺失时 AI 会按兜底步骤自行产出 `plan.md`（含 Spec / Global Constraints / Review Focus / Evidence Map / File Structure / Files / Interfaces / Self-Review），不会中断。旧版本（schema version ≤ 5）升级重装即可；生成后运行 `bash scripts/onepress-plan-lint.sh --change <change>` 自检。
 
 **Q：目标仓库没有 OpenSpec？**
 A：安装能完成，但 `/openspec-*` 技能与 `ui-spec.md` / `sandbox-preview.html` 的产出需要 OpenSpec。先 `openspec init --tools qoder|trae|cursor|opencode` 再安装。
@@ -498,7 +498,7 @@ A：能，且默认就是这样。安装器按目录探测判定：只有 `.qode
 A：默认不入库（本地环境配置）。`onePress.lock` 与 `docs/ui-components.md` 建议入库。
 
 **Q：怎么确认装好了？**
-A：看脚本退出码与报告——`0` 且收尾语为 `onePress v<version> 安装完成（harnesses: <范围>）` 即成功，报告里已列出跳过项与自检结果。想自己复核只查三处——`onePress.lock` 存在且 `version` 匹配；`.qoder/commands/`、`.trae/commands/`、`.cursor/commands/` 每个命令都有一行 `onepress-discipline` 引用；`openspec/schemas/superspec/` 有 16 个文件。
+A：看脚本退出码与报告——`0` 且收尾语为 `onePress v<version> 安装完成（harnesses: <范围>）` 即成功，报告里已列出跳过项与自检结果。想自己复核只查三处——`onePress.lock` 存在且 `version` 匹配；`.qoder/commands/`、`.trae/commands/`、`.cursor/commands/` 每个命令都有一行 `onepress-discipline` 引用；`openspec/schemas/onepress-v26/` 有 16 个文件。
 
 **Q：重装会不会把我改过的工具链文件冲掉？**
 A：不会。已跟踪文件若有未提交修改，脚本会提示并跳过该文件；`.qoder/commands/`、`.trae/commands/`、`.cursor/commands/` 里的技能引用已存在则跳过，命令正文永不改写。

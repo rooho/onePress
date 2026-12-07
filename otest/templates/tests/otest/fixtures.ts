@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { installReadonlyGuard, loadConfig, restoreReadonlyGuard, disableApiRequestAccess, createContextCapability, createBrowserCapability, createPageCapability, startCapabilityProxy } from '../../scripts/onepress-otest.mjs';
+import { installReadonlyGuard, loadConfig, restoreReadonlyGuard, disableApiRequestAccess, createContextCapability, createBrowserCapability, createPageCapability, startCapabilityProxy, createBrowserBackend } from '../../scripts/onepress-otest.mjs';
 
 async function saveAuthState(context: { storageState(options: { path: string; indexedDB?: boolean; opfs?: boolean }): Promise<void> }, path = process.env.OTEST_STORAGE_STATE) {
   if (!path) return;
@@ -11,7 +11,12 @@ async function saveAuthState(context: { storageState(options: { path: string; in
 }
 
 export const test = base.extend({
-  browser: async ({ browser }, use) => { await use(createBrowserCapability(browser)); },
+  // launch() 默认路径；设置 OTEST_CDP_ENDPOINT 时改走 connectOverCDP()，且不关闭用户浏览器。
+  browser: [async ({ playwright }, use) => {
+    const backend = createBrowserBackend(playwright, { env: process.env });
+    const session = await backend.open();
+    try { await use(createBrowserCapability(session.browser)); } finally { await session.close(); }
+  }, { scope: 'worker' }],
   page: async ({ page, context }, use) => { await use(createPageCapability(page, context)); },
   request: async () => { throw new Error('request fixture is disabled by readonly guard'); },
   context: async ({ context }, use, testInfo) => {

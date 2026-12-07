@@ -24,12 +24,15 @@
     "retries": 2,
     "retryStrategy": "isolated",
     "trace": "on-first-retry",
+    "agentReporter": "failures",
+    "fullReporters": ["ctrf", "sarif-2.1.0"],
     "a11y": { "enabled": true, "standard": "wcag22aa", "colorSchemes": ["light", "dark"], "failOnImpact": ["critical", "serious"] }
   },
   "quarantine": { "registryPath": ".onepress/otest/quarantine.json", "slidingWindowRuns": 10, "flakeRateThreshold": 0.10, "slaDays": 7 },
   "lanes": {
     "lane2MaxCliSteps": 10,
     "lane3RequireExplicitFlag": true,
+    "devtoolsMcpEnabled": false,
     "devtoolsMcpVersion": "1.13.0",
     "playwrightMcpVersion": "0.0.86",
     "devtoolsMcpFlags": ["--isolated", "--slim", "--javascriptEvaluation", "false", "--no-usage-statistics", "--no-performance-crux"],

@@ -1,4 +1,4 @@
-﻿# onePress
+# onePress
 
 > An OpenSpec × Superpowers × Tailwind/shadcn bridge toolkit — install a **complete frontend workflow** into any repository with a single prompt.
 
@@ -11,7 +11,9 @@ onePress targets teams with **no dedicated designer**, where developers drive th
 
 First-class support for four harnesses: `.qoder/`, `.opencode/`, `.trae/` and `.cursor/`. Zero runtime dependencies — any model with file read/write access can install it.
 
-Otest v2.4.6 adds four independent commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel. Otest tooling has 22 logical items, including `scripts/onepress-otest.mjs`, `scripts/onepress-otest.sh`, `scripts/onepress-otest.ps1`, `scripts/gen-carrier-assets.mjs`, `otest/templates/otest.config.json`, `otest/templates/gitignore`, `otest/templates/playwright.config.ts`, `otest/templates/contracts/example.contract.ts`, `otest/templates/tests/otest/fixtures.ts`, `otest/templates/tests/otest/guard.spec.ts`, `otest/templates/tests/otest/seed.spec.ts`, `otest/templates/tests/otest/smoke/smoke.spec.ts`, and `otest/templates/tests/otest/a11y/smoke.spec.ts`.
+Otest v2.6.0 adds four independent commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel. Otest tooling has 22 logical items, including `scripts/onepress-otest.mjs`, `scripts/onepress-otest.sh`, `scripts/onepress-otest.ps1`, `scripts/gen-carrier-assets.mjs`, `otest/templates/otest.config.json`, `otest/templates/gitignore`, `otest/templates/playwright.config.ts`, `otest/templates/contracts/example.contract.ts`, `otest/templates/tests/otest/fixtures.ts`, `otest/templates/tests/otest/guard.spec.ts`, `otest/templates/tests/otest/seed.spec.ts`, `otest/templates/tests/otest/smoke/smoke.spec.ts`, and `otest/templates/tests/otest/a11y/smoke.spec.ts`.
+
+**Release support matrix (v2.6.0):** Linux is verified locally with the full `run-all-verifications.sh` suite. macOS and Windows are declared **STATIC-VERIFIED (No Remote Runner)** — `.github/workflows/ci.yml` keeps the three-OS matrix and is validated for YAML structure, but no remote runner evidence is attached to this release. GATE-V26-05A is the blocking local gate; GATE-V26-05B is non-blocking.
 
 ---
 
@@ -55,7 +57,7 @@ Common options (equivalent on both sides):
 ./install.sh --ui-ux-pro-max install
 ```
 
-The script does six things in one go: **detect harness → layered write → align OpenSpec config → write `onePress.lock` → self-check → report**. "Align config" means: create `openspec/config.yaml` (`schema: superspec`) when missing, rewrite only that line when the value is wrong (CRLF preserved), and run `openspec init --tools qoder|trae|cursor` automatically when the corresponding `.qoder/commands/`, `.trae/commands/` or `.cursor/commands/` is empty. Checks cover layout, verbatim content, all schema files, `schema: superspec`, top-level `rules`, non-empty commands with reference lines, and lock/scope consistency; any failure aborts with a reason. Exit code `0` = success, `1` = failure. Nothing to verify by hand.
+The script does six things in one go: **detect harness → layered write → align OpenSpec config → write `onePress.lock` → self-check → report**. "Align config" means: create `openspec/config.yaml` (`schema: onepress-v26`) when missing, rewrite only that line when the value is wrong (CRLF preserved), and run `openspec init --tools qoder|trae|cursor` automatically when the corresponding `.qoder/commands/`, `.trae/commands/` or `.cursor/commands/` is empty. Checks cover layout, verbatim content, all schema files, `schema: onepress-v26`, top-level `rules`, non-empty commands with reference lines, and lock/scope consistency; any failure aborts with a reason. Exit code `0` = success, `1` = failure. Nothing to verify by hand.
 
 > Measured: `openspec init` does **not** overwrite an existing `config.yaml`, so the order "align config → init → mount" is safe. Use `-NoInit` / `--no-init` to disable the automatic init.
 
@@ -100,7 +102,7 @@ The unselected harness gets no directory created and no files written. `onePress
 | `.cursor/skills/onepress-discipline/SKILL.md` | Thirteen iron rules + TDD discipline (Cursor carrier) | harness | Cursor selected |
 | `.cursor/commands/openspec-review-change.md` | onePress-managed review command (internal; user entry `/op-review`) | harness | Cursor selected |
 | `.cursor/commands/openspec-finish-change.md` | onePress-managed combined closeout (internal command; user entry `/op-finish`) | harness | Cursor selected |
-| `openspec/schemas/superspec/` | `schema.yaml` + 15 templates incl. `ui-spec.md`, `review.md`, `review-ledger.md`, `review-rubric.md`, `verification.md`, `code-reviewer.md` (16 files) | harness | always |
+| `openspec/schemas/onepress-v26/` | `schema.yaml` + 15 templates incl. `ui-spec.md`, `review.md`, `review-ledger.md`, `review-rubric.md`, `verification.md`, `code-reviewer.md` (16 files) | harness | always |
 | `onePress.lock` | Version, install scope, protected assets | harness | always |
 | `docs/ui-components.md` | Component registry template (four columns, empty tables on first install) | project | always |
 
@@ -261,7 +263,7 @@ What happens:
 
 ### Step 2 — Complete planning artifacts `/op-continue` / `/op-ff`
 
-superspec defines 11 DAG artifacts; `/op-continue` produces **one per invocation**:
+onepress-v26 defines 11 DAG artifacts; `/op-continue` produces **one per invocation**:
 
 ```text
 brainstorm → proposal → design → specs → tasks → plan → review → apply → verify-report → verify → finalize
@@ -406,13 +408,13 @@ Full details: `studio/openspec/CHANGE_NAMING.md`.
 
 | Layer | Assets | Upgrade behavior |
 |-------|--------|------------------|
-| harness (maintained by onePress) | `commands/`, `skills/`, `opencode.json`, `openspec/schemas/superspec/` | Full overwrite (delete then write) |
+| harness (maintained by onePress) | `commands/`, `skills/`, `opencode.json`, `openspec/schemas/onepress-v26/` | Full overwrite (delete then write) |
 | project (owned by target repo) | `docs/ui-components.md`, `openspec/changes/` | Skip if exists (Protect Local), never overwritten |
 | local modifications | Uncommitted harness edits in the target repo | Prompt and skip |
 
 Upgrade = re-run the script (`.\install.ps1` / `./install.sh`) with the new pack; `onePress.lock`'s `version` decides "fresh install" vs "upgrade", and stale managed files from the older version are cleaned using the lock manifest. A missing or corrupt lock means fresh install — project-level assets stay protected.
 
-Uninstall: remove everything except `protectedAssets` from `onePress.lock` (`.opencode/`, `.qoder/skills/onepress-discipline/`, `.trae/skills/onepress-discipline/`, `.trae/commands/openspec-review-change.md`, `.trae/commands/openspec-finish-change.md`, `.cursor/skills/onepress-discipline/`, `openspec/schemas/superspec/`), keeping `docs/ui-components.md` and `openspec/changes/`; `.agents/skills/` belongs to the OpenSpec CLI and is left in place (run `openspec update` to drop the reference lines).
+Uninstall: remove everything except `protectedAssets` from `onePress.lock` (`.opencode/`, `.qoder/skills/onepress-discipline/`, `.trae/skills/onepress-discipline/`, `.trae/commands/openspec-review-change.md`, `.trae/commands/openspec-finish-change.md`, `.cursor/skills/onepress-discipline/`, `openspec/schemas/onepress-v26/`), keeping `docs/ui-components.md` and `openspec/changes/`; `.agents/skills/` belongs to the OpenSpec CLI and is left in place (run `openspec update` to drop the reference lines).
 
 ---
 
@@ -464,7 +466,7 @@ onePress/                    # release pack root (generated from studio/pack/)
 │   ├── onepress-telemetry.ps1  # Windows peer writer with spool fallback (installed)
 │   ├── sandbox-preflight.spec.ts  # L1 pre-flight (installed, optional deps)
 │   └── onepress-registry-append.sh  # Append a component row (shipped, run manually)
-└── openspec-schema/superspec/   # Schema installed into target repos (16 files, incl. templates/ui-spec.md + review.md + review-ledger.md + review-rubric.md + verification.md + code-reviewer.md)
+└── openspec-schema/onepress-v26/   # Schema installed into target repos (16 files, incl. templates/ui-spec.md + review.md + review-ledger.md + review-rubric.md + verification.md + code-reviewer.md)
 ```
 
 > Tooling logical items count **10** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written; `onepress-postdeploy.sh` is the post-deploy verification entry (`run` / `register-defect` / `to-openspec` / `doctor`).
@@ -479,7 +481,7 @@ onePress/                    # release pack root (generated from studio/pack/)
 A: Usually the sparse-checkout path does not match the real layout (cone mode silently checks out nothing, no error). Have it verify with `git ls-tree -r --name-only HEAD`, then fall back to `git sparse-checkout disable` (the pack is only KB-sized). This is already covered in the install block above, so it normally self-recovers.
 
 **Q: `/op-continue` stops at the plan step saying `superpowers:writing-plans` is unavailable?**
-A: Since 1.0.4 every Superpowers skill reference in superspec carries an inline fallback (brainstorm / plan / apply 2c / finalize), so a missing skill no longer halts the flow — the agent writes `plan.md` inline with Spec / Global Constraints / Review Focus / File Structure / Files / Interfaces / Self-Review. On older versions (schema version ≤ 4) just upgrade and re-install; after writing the plan run `bash scripts/onepress-plan-lint.sh --change <change>`.
+A: Since 1.0.4 every Superpowers skill reference in onepress-v26 carries an inline fallback (brainstorm / plan / apply 2c / finalize), so a missing skill no longer halts the flow — the agent writes `plan.md` inline with Spec / Global Constraints / Review Focus / File Structure / Files / Interfaces / Self-Review. On older versions (schema version ≤ 4) just upgrade and re-install; after writing the plan run `bash scripts/onepress-plan-lint.sh --change <change>`.
 
 **Q: The target repo has no OpenSpec?**
 A: Install still completes, but `/openspec-*` skills and `ui-spec.md`/`sandbox-preview.html` generation require OpenSpec. Run `openspec init --tools qoder|trae|cursor|opencode` first.
@@ -497,7 +499,7 @@ A: Yes — that is the default. The installer detects by directory: `.qoder/` on
 A: No — they are local environment config. Do commit `onePress.lock` and `docs/ui-components.md`.
 
 **Q: How do I confirm the install?**
-A: Check the exit code and the report — `0` plus the closing line `onePress v<version> 安装完成（harnesses: <scope>）` means success; skipped items and check results are already listed. To double-check yourself, three spots — `onePress.lock` exists with the matching `version`; every `.qoder/commands/`, `.trae/commands/` and `.cursor/commands/` file has one `onepress-discipline` reference line; `openspec/schemas/superspec/` has 16 files (incl. `templates/ui-spec.md` and `templates/review-rubric.md`).
+A: Check the exit code and the report — `0` plus the closing line `onePress v<version> 安装完成（harnesses: <scope>）` means success; skipped items and check results are already listed. To double-check yourself, three spots — `onePress.lock` exists with the matching `version`; every `.qoder/commands/`, `.trae/commands/` and `.cursor/commands/` file has one `onepress-discipline` reference line; `openspec/schemas/onepress-v26/` has 16 files (incl. `templates/ui-spec.md` and `templates/review-rubric.md`).
 
 **Q: Will a re-install clobber my edits to tooling files?**
 A: No. Tracked files with uncommitted changes are reported and skipped; existing skill reference lines are skipped, and command bodies are never rewritten.

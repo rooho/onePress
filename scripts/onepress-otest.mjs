@@ -18,9 +18,9 @@ const RUN_ID = /^run-[A-Za-z0-9-]+$/;
 const CONFIG_SCHEMA = {
   $schema: 'string', schemaVersion: 'string', target: { baseUrlEnv: 'string', environment: 'string', origin: 'string', authStatePath: 'string', authInclude: { indexedDB: 'boolean', opfs: 'boolean' } },
   readonlyGuard: { enabled: 'boolean', blockServiceWorkers: 'boolean', allowedMethods: 'array', allowPostPaths: 'array', graphql: { endpoints: 'array', allowQueryOperations: 'boolean', blockMutations: 'boolean', blockSubscriptions: 'boolean', persistedQueryReadAllowlist: 'array' }, trpc: { endpoints: 'array', blockPostMutations: 'boolean', readOnlyProcedures: 'array' } },
-  execution: { retries: 'number', retryStrategy: 'string', trace: 'string', a11y: { enabled: 'boolean', standard: 'string', colorSchemes: 'array', failOnImpact: 'array' } },
+  execution: { retries: 'number', retryStrategy: 'string', trace: 'string', agentReporter: 'string', fullReporters: 'array', a11y: { enabled: 'boolean', standard: 'string', colorSchemes: 'array', failOnImpact: 'array' } },
   quarantine: { registryPath: 'string', slidingWindowRuns: 'number', flakeRateThreshold: 'number', slaDays: 'number' },
-  lanes: { lane2MaxCliSteps: 'number', lane3RequireExplicitFlag: 'boolean', devtoolsMcpVersion: 'string', playwrightMcpVersion: 'string', devtoolsMcpFlags: 'array', playwrightMcpFlags: 'array', allowedUrlPatterns: 'array', maxRounds: 'number', webmcpExperimentalProbe: 'boolean' },
+  lanes: { lane2MaxCliSteps: 'number', lane3RequireExplicitFlag: 'boolean', devtoolsMcpEnabled: 'boolean', devtoolsMcpVersion: 'string', playwrightMcpVersion: 'string', devtoolsMcpFlags: 'array', playwrightMcpFlags: 'array', allowedUrlPatterns: 'array', maxRounds: 'number', webmcpExperimentalProbe: 'boolean' },
   defectBridge: { mode: 'string', minSeverity: 'string', dedupLedgerPath: 'string', forbidAssertionWeakening: 'boolean' }
 };
 
@@ -55,6 +55,98 @@ export function parseCli(argv) {
 }
 
 export function exitCodeFor(verdict) { return { PASS: 0, FAIL: 1, DEGRADED: 2 }[verdict] ?? 2; }
+
+// Playwright 1.65：终端默认只输出失败与重试恢复摘要；全量 CTRF / SARIF 必须并行保留。
+export const AGENT_REPORTER = 'failures';
+export const FULL_REPORTERS = ['ctrf', 'sarif-2.1.0'];
+export const EXCLUSIVE_LOCK = '-exclusive-';
+export const CDP_PROBE_TIMEOUT_MS = 5000;
+export const DEVTOOLS_MCP_REQUIRED_FLAGS = ['--isolated', '--slim', '--javascriptEvaluation', 'false', '--no-usage-statistics', '--no-performance-crux'];
+export const DEVTOOLS_MCP_MIN_SAFE_VERSION = '1.14.1';
+
+export function resolveReporterPlan(config = {}) {
+  const execution = config.execution || {};
+  const agent = execution.agentReporter || AGENT_REPORTER;
+  if (agent !== AGENT_REPORTER) throw new OtestError(`execution.agentReporter must be ${AGENT_REPORTER}`);
+  const full = execution.fullReporters || FULL_REPORTERS;
+  if (!Array.isArray(full)) throw new OtestError('execution.fullReporters must be array');
+  for (const required of FULL_REPORTERS) if (!full.includes(required)) throw new OtestError(`execution.fullReporters must retain ${required}`);
+  return { agent, full: [...full] };
+}
+
+// 内置独占锁：仅当没有任何其他测试运行时执行，用于重置全局设置 / 重启测试服务。
+export function exclusiveTestDetails() { return { lock: EXCLUSIVE_LOCK }; }
+
+export function buildPlaywrightArgs({ root, config, isolated = [] }) {
+  const plan = resolveReporterPlan(config);
+  // 使用 --add-reporter 而非 --reporter：后者会替换配置文件中的全量 CTRF reporter。
+  const args = ['playwright', 'test', '--config', join(root, 'playwright.config.ts'), `--add-reporter=${plan.agent}`];
+  if (isolated.length) args.push('--grep-invert', isolated.join('|'));
+  return args;
+}
+
+export function resolveBrowserBackend(env = process.env) {
+  const raw = String(env.OTEST_CDP_ENDPOINT || '').trim();
+  if (!raw) return { mode: 'launch', endpoint: null };
+  let url;
+  try { url = new URL(raw); } catch { throw new OtestError('OTEST_CDP_ENDPOINT must be an absolute URL'); }
+  if (!['http:', 'https:'].includes(url.protocol)) throw new OtestError('OTEST_CDP_ENDPOINT must be http(s)');
+  return { mode: 'cdp', endpoint: url.origin };
+}
+
+export async function probeCdpEndpoint(endpoint, options = {}) {
+  const timeoutMs = options.timeoutMs ?? CDP_PROBE_TIMEOUT_MS;
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(`${endpoint}/json/version`, { signal: controller.signal });
+    return Boolean(response && response.ok);
+  } catch { return false; } finally { clearTimeout(timer); }
+}
+
+// CDP 连接禁止关闭用户的浏览器；清理责任归端点启动方。
+export function createBrowserBackend(playwright, options = {}) {
+  const env = options.env ?? process.env;
+  const plan = resolveBrowserBackend(env);
+  return {
+    plan,
+    async open() {
+      if (plan.mode === 'launch') {
+        const browser = await playwright.chromium.launch(options.launchOptions);
+        return { browser, close: async () => browser.close() };
+      }
+      const probe = options.probe ?? probeCdpEndpoint;
+      if (!await probe(plan.endpoint, options.probeOptions)) throw new OtestError(`CDP endpoint unreachable: ${plan.endpoint}`, 2);
+      const browser = await playwright.chromium.connectOverCDP(plan.endpoint);
+      return { browser, close: async () => {} };
+    },
+  };
+}
+
+// Lane 1 启动前的快速失败：CDP 不可达时不进入 Playwright，也不回退 launch。
+export async function preflightBrowserBackend(env = process.env, options = {}) {
+  const plan = resolveBrowserBackend(env);
+  if (plan.mode === 'launch') return plan;
+  const probe = options.probe ?? probeCdpEndpoint;
+  if (!await probe(plan.endpoint, options.probeOptions)) throw new OtestError(`CDP endpoint unreachable: ${plan.endpoint}`, 2);
+  return plan;
+}
+
+export function validateRuntimeConfig(config) {
+  if (!config || typeof config !== 'object') throw new OtestError('runtime config must be object');
+  if (config.schemaVersion !== '2.6.0') throw new OtestError('schemaVersion must be 2.6.0');
+  const execution = config.execution || {};
+  if (typeof execution.devtoolsMcpEnabled !== 'boolean') throw new OtestError('execution.devtoolsMcpEnabled must be boolean');
+  if (execution.devtoolsMcpEnabled) {
+    const flags = execution.devtoolsMcpRequiredFlags;
+    if (!Array.isArray(flags)) throw new OtestError('execution.devtoolsMcpRequiredFlags required');
+    for (const required of DEVTOOLS_MCP_REQUIRED_FLAGS) if (!flags.includes(required)) throw new OtestError(`devtools MCP missing ${required}`);
+    const bound = String(execution.devtoolsMcpMinVersion || '').match(/^>\s*(\d+\.\d+\.\d+)$/)?.[1];
+    if (!bound || compareVersions(bound, DEVTOOLS_MCP_MIN_SAFE_VERSION) < 0) throw new OtestError(`devtoolsMcpMinVersion must be > ${DEVTOOLS_MCP_MIN_SAFE_VERSION}`);
+  }
+  return { devtoolsMcpEnabled: execution.devtoolsMcpEnabled === true };
+}
 
 export function emitResult(verdict, payload, json) {
   if (json) process.stdout.write(JSON.stringify({ verdict, ...payload }) + '\n');
@@ -92,6 +184,13 @@ export function resolveInsideRoot(root, path) {
 
 export async function loadConfig(root, explicitPath) {
   root = resolve(root);
+  const runtimePath = join(root, '.onepress/config.json');
+  if (await exists(runtimePath)) {
+    let runtime;
+    try { runtime = JSON.parse(await readFile(runtimePath, 'utf8')); }
+    catch (error) { throw new OtestError(`cannot read runtime config: ${error.message}`); }
+    validateRuntimeConfig(runtime);
+  }
   const path = explicitPath ? resolveInsideRoot(root, explicitPath) : resolveInsideRoot(root, '.onepress/otest/otest.config.json');
   let config;
   try { config = JSON.parse(await readFile(path, 'utf8')); }
@@ -110,6 +209,8 @@ export async function loadConfig(root, explicitPath) {
   if (!['wcag21aa', 'wcag22aa'].includes(config.execution.a11y.standard)) throw new OtestError('invalid execution.a11y.standard');
   if (!config.execution.a11y.colorSchemes.length || !config.execution.a11y.colorSchemes.every(item => ['light', 'dark'].includes(item))) throw new OtestError('invalid execution.a11y.colorSchemes');
   if (!config.execution.a11y.failOnImpact.length || !config.execution.a11y.failOnImpact.every(item => ['minor', 'moderate', 'serious', 'critical'].includes(item))) throw new OtestError('invalid execution.a11y.failOnImpact');
+  if (!Array.isArray(config.execution.fullReporters || FULL_REPORTERS)) throw new OtestError('execution.fullReporters must be array');
+  resolveReporterPlan(config);
   if (config.readonlyGuard.enabled !== true) throw new OtestError('readonlyGuard.enabled must be true');
   if (config.readonlyGuard.trpc.blockPostMutations !== true) throw new OtestError('readonlyGuard.trpc.blockPostMutations must be true');
   if (!Number.isInteger(config.quarantine.slidingWindowRuns) || config.quarantine.slidingWindowRuns < 1 || config.quarantine.slidingWindowRuns > 100) throw new OtestError('quarantine.slidingWindowRuns must be 1..100');
@@ -1009,8 +1110,9 @@ export async function assertGuardWired(root) {
 }
 
 export async function runLane1(options) {
-  const { root, url, config, runDir, exec = spawnSync } = options;
+  const { root, url, config, runDir, exec = spawnSync, env = process.env, probe, probeOptions } = options;
   const startedAt = new Date().toISOString();
+  await preflightBrowserBackend(env, { probe, probeOptions });
   await assertGuardWired(root);
   const capabilities = await detectCapabilities(root);
   const retryStrategy = capabilities.playwright.isolation === 'isolated' ? (config.execution?.retryStrategy || 'isolated') : 'traditional';
@@ -1020,13 +1122,12 @@ export async function runLane1(options) {
   let quarantine = { tests: {} };
   if (quarantinePath && await exists(quarantinePath)) quarantine = JSON.parse(await readFile(quarantinePath, 'utf8'));
   const isolated = Object.entries(quarantine.tests || {}).filter(([, row]) => row.quarantined).map(([name]) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const args = ['playwright', 'test', '--config', join(root, 'playwright.config.ts')];
-  if (isolated.length) args.push('--grep-invert', isolated.join('|'));
+  const args = buildPlaywrightArgs({ root, config, isolated });
   const guardStateDir = join(runDir, 'guard-states');
   const bootstrapPath = join(runDir, 'guard-bootstrap.mjs');
   await writeFile(bootstrapPath, GUARD_BOOTSTRAP_SOURCE);
   const nodeOptions = [process.env.NODE_OPTIONS, `--import=${pathToFileURL(bootstrapPath).href}`].filter(Boolean).join(' ');
-  const result = exec('npx', args, { cwd: root, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: nodeOptions, OTEST_BASE_URL: url, OTEST_CHANGE: config.change || '', OTEST_RUN_DIR: runDir, OTEST_CONFIG_PATH: config.__path || join(root, '.onepress/otest/otest.config.json'), OTEST_ENV: config.target.environment, OTEST_TARGET_ORIGIN: new URL(url).origin, OTEST_GUARD_STATE: guardStateDir, OTEST_RETRIES: String(config.execution?.retries ?? 2), OTEST_RETRY_STRATEGY: retryStrategy, OTEST_TRACE: traceStrategy, OTEST_TRACE_DIR: join(runDir, 'traces'), OTEST_A11Y_CONFIG: JSON.stringify(config.execution?.a11y || {}), OTEST_AUTH_INCLUDE: JSON.stringify(config.target?.authInclude || { indexedDB: false, opfs: false }), OTEST_STORAGE_STATE: config.target?.authStatePath ? resolveInsideRoot(root, config.target.authStatePath) : undefined } });
+  const result = exec('npx', args, { cwd: root, encoding: 'utf8', env: { ...env, NODE_OPTIONS: nodeOptions, OTEST_BASE_URL: url, OTEST_CHANGE: config.change || '', OTEST_RUN_DIR: runDir, OTEST_CONFIG_PATH: config.__path || join(root, '.onepress/otest/otest.config.json'), OTEST_ENV: config.target.environment, OTEST_TARGET_ORIGIN: new URL(url).origin, OTEST_GUARD_STATE: guardStateDir, OTEST_RETRIES: String(config.execution?.retries ?? 2), OTEST_RETRY_STRATEGY: retryStrategy, OTEST_TRACE: traceStrategy, OTEST_TRACE_DIR: join(runDir, 'traces'), OTEST_A11Y_CONFIG: JSON.stringify(config.execution?.a11y || {}), OTEST_AUTH_INCLUDE: JSON.stringify(config.target?.authInclude || { indexedDB: false, opfs: false }), OTEST_STORAGE_STATE: config.target?.authStatePath ? resolveInsideRoot(root, config.target.authStatePath) : undefined } });
   const rawCode = result.status ?? 2;
   const logPath = join(runDir, 'playwright.log');
   await writeFile(logPath, JSON.stringify(serializePlaywrightLog(result), null, 2));
@@ -1217,6 +1318,10 @@ export function validateMCP(config, target) {
     ? ['--isolated', '--slim', '--javascriptEvaluation', 'false', '--no-usage-statistics', '--no-performance-crux']
     : ['--isolated', '--block-service-workers', '--no-webmcp'];
   for (const flag of required) if (!flags.includes(flag)) throw new OtestError(`MCP missing ${flag}`);
+  if (target === 'devtools-mcp') {
+    if (lanes.devtoolsMcpEnabled !== true) throw new OtestError('devtools MCP is disabled by default (CISA SB26-180)', 2);
+    if (compareVersions(version, DEVTOOLS_MCP_MIN_SAFE_VERSION) <= 0) throw new OtestError(`devtoolsMcpVersion must be > ${DEVTOOLS_MCP_MIN_SAFE_VERSION}`, 2);
+  }
   if (target !== 'devtools-mcp') {
     const incompatible = ['--javascriptEvaluation', '--no-usage-statistics', '--no-performance-crux', '--slim'];
     if (incompatible.some(flag => flags.includes(flag))) throw new OtestError('playwrightMcpFlags contains incompatible DevTools options');

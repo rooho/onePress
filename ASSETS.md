@@ -1,4 +1,4 @@
-﻿# onePress 资产清单（ASSETS.md）
+# onePress 资产清单（ASSETS.md）
 
 > 本清单是模板包（SSOT）的归属声明，安装时按此执行覆盖策略。
 
@@ -23,7 +23,7 @@
 | `cursor/commands/openspec-review-change.md` | harness | 全量覆盖（onePress 内部命令；用户入口为 `/op-review`） |
 | `cursor/commands/openspec-finish-change.md` | harness | 全量覆盖（onePress 内部组合收尾命令；用户入口为 `/op-finish`） |
 | `qoder|trae|cursor|opencode/commands/op-<key>.md`（四端各 14 个） | harness | 全量覆盖（用户层扁平入口 `/op-<key>`，键集合固定为 propose / explore / new / continue / ff / update / apply / verify / finish / sync / archive / bulk-archive / onboard / review；每个文件只转发一个目标，同名文件四端逐字节一致；`commands/one.md` 与 `commands/o.md` 已退役，由清理阶段删除） |
-| `openspec-schema/superspec/**`（16 文件，含 `templates/ui-spec.md`、`templates/review.md`、`templates/review-ledger.md`、`templates/review-rubric.md`、`templates/verification.md` 与 `templates/code-reviewer.md`） | harness | 全量覆盖 |
+| `openspec-schema/onepress-v26/**`（16 文件，含 `templates/ui-spec.md`、`templates/review.md`、`templates/review-ledger.md`、`templates/review-rubric.md`、`templates/verification.md` 与 `templates/code-reviewer.md`） | harness | 全量覆盖 |
 | `scripts/onepress-gate.sh` | tooling | 安装到目标仓库 `scripts/`（门禁 0.5 执行体；用户自建同名文件跳过） |
 | `scripts/onepress-plan-lint.sh` | tooling | 安装到目标仓库 `scripts/`（`plan.md` + `design.md` + `tasks.md` 结构门禁；plan 生成后运行） |
 | `scripts/onepress-design-lint.sh` | tooling | 安装到目标仓库 `scripts/`（`design.md` §0–§6 契约与 D-01～D-10 静态检查；plan 生成后运行） |
@@ -54,7 +54,7 @@
 - tooling 逻辑项共 **22** 项（`.ps1` 与同名 `.sh` 不重复计数，`onepress-registry-append.sh` 属辅助脚本不计入）；件数唯一真相源为 `manifest.json` 的 `counts.tooling`，`dev/scripts/verify-manifest.sh` 校验文档与本表是否漂移；
 - `docs/design-system/projectbaseline/MASTER.md` 属项目级，存在即跳过（Protect Local）。
 - `.agents/skills/openspec-*`（12 个）由 OpenSpec CLI 生成并归其所有；安装器仅在 `SKILL.md` 的 frontmatter 后插入一行 `onepress-discipline` 引用，不纳入 `onePress.lock` 的 `files`。
-- 发布包 `VERSION` = `2.4.6`（`/op-*` 扁平入口、安装计划派生与可选增强层开关；要求 OpenSpec >= 2.0.0）；1.x 环境请使用 onePress v1.1.0。
+- 发布包 `VERSION` = `2.6.0`（`/op-*` 扁平入口、安装计划派生与可选增强层开关；要求 OpenSpec >= 2.0.0）；1.x 环境请使用 onePress v1.1.0。
 - 遥测运行期数据落在 `~/.onepress/telemetry/`（`YYYY-MM.jsonl` 月度分片 + `spool/` 降级目录），属用户数据、**不进** `onePress.lock`，安装与升级均不清理；`prune --keep 12m` 按 12 个月保留。
 - 未选中的 harness：不创建目录、不写文件、不挂载引用；lock 中对应项记 `false`。
 

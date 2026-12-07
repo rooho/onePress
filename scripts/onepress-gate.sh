@@ -440,9 +440,11 @@ gate2b() {
 gate4() {
   GATE_ID=4
   hr '门禁 4：状态机单测（AUTO）'
-  local rtl
-  rtl="$(grep -rlE "from ['\"]@testing-library/react|render\\(" \
-           $(existing_files) 2>/dev/null || true)"
+  local rtl=""
+  if [ "${#FILE_LIST[@]}" -gt 0 ]; then
+    rtl="$(grep -rlE "from ['\"]@testing-library/react|render\\(" \
+             $(existing_files) 2>/dev/null || true)"
+  fi
   if [ -n "$rtl" ]; then
     fail "检测到 RTL / DOM 渲染测试（门禁 4 禁止）：$(printf '%s' "$rtl" | tr '\n' ' ')"
   fi

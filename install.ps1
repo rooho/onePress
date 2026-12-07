@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     onePress 安装器（Windows PowerShell 5.1+ / PowerShell 7+）。
@@ -145,7 +145,7 @@ function Get-PlanRows {
 }
 
 $script:OpenSpecConfigTemplate = @'
-schema: superspec
+schema: onepress-v26
 
 context: |
   Tech stack: <以实际项目为准>
@@ -263,7 +263,7 @@ function Convert-ToRel {
 function Test-PackRoot {
     param([string]$Path)
     if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
-    foreach ($rel in @('VERSION', 'opencode/opencode.json', 'qoder/skills/onepress-discipline/SKILL.md', 'trae/skills/onepress-discipline/SKILL.md', 'cursor/skills/onepress-discipline/SKILL.md', 'openspec-schema/superspec/schema.yaml')) {
+    foreach ($rel in @('VERSION', 'opencode/opencode.json', 'qoder/skills/onepress-discipline/SKILL.md', 'trae/skills/onepress-discipline/SKILL.md', 'cursor/skills/onepress-discipline/SKILL.md', 'openspec-schema/onepress-v26/schema.yaml')) {
         if (-not (Test-Path -LiteralPath (Join-Rel $Path $rel))) { return $false }
     }
     return $true
@@ -647,7 +647,7 @@ function Confirm-OpenSpecSchema {
 
     if (-not (Test-Path -LiteralPath $path)) {
         if ($DryRun) {
-            Write-Info 'would create openspec/config.yaml (schema: superspec)'
+            Write-Info 'would create openspec/config.yaml (schema: onepress-v26)'
             return
         }
         $dir = Split-Path -Parent $path
@@ -655,7 +655,7 @@ function Confirm-OpenSpecSchema {
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
         }
         [System.IO.File]::WriteAllText($path, $script:OpenSpecConfigTemplate, $script:Utf8NoBom)
-        Write-Ok 'openspec/config.yaml（新建，schema=superspec）'
+        Write-Ok 'openspec/config.yaml（新建，schema=onepress-v26）'
         return
     }
 
@@ -668,7 +668,7 @@ function Confirm-OpenSpecSchema {
     }
 
     $current = $match.Groups['v'].Value
-    if ($current -eq 'superspec') {
+    if ($current -eq 'onepress-v26') {
         if ($text -notmatch '(?m)^rules:[ \t]*\r?$' -and $text -match '(?m)^[ \t]+rules:[ \t]*\r?$') {
             if ($DryRun) {
                 Write-Info 'would migrate openspec/config.yaml rules: nested(context) -> top-level'
@@ -678,7 +678,7 @@ function Confirm-OpenSpecSchema {
                 Write-Ok 'openspec/config.yaml rules: nested(context) → top-level'
             }
         } else {
-            Write-Ok 'openspec/config.yaml schema=superspec'
+            Write-Ok 'openspec/config.yaml schema=onepress-v26'
         }
         if (-not $DryRun) {
             Ensure-RuleKeys -ConfigPath $path
@@ -687,14 +687,14 @@ function Confirm-OpenSpecSchema {
     }
 
     if ($DryRun) {
-        Write-Info "would set openspec/config.yaml schema: $current -> superspec"
+        Write-Info "would set openspec/config.yaml schema: $current -> onepress-v26"
         return
     }
 
     $eol = $match.Groups['eol'].Value
-    $updated = $text.Remove($match.Index, $match.Length).Insert($match.Index, 'schema: superspec' + $eol)
+    $updated = $text.Remove($match.Index, $match.Length).Insert($match.Index, 'schema: onepress-v26' + $eol)
     [System.IO.File]::WriteAllText($path, $updated, $script:Utf8NoBom)
-    Write-Ok "openspec/config.yaml schema: $current → superspec（保留原换行与其余字段）"
+    Write-Ok "openspec/config.yaml schema: $current → onepress-v26（保留原换行与其余字段）"
 }
 
 function Test-SkillsComplete {
@@ -1075,17 +1075,17 @@ function Test-Acceptance {
 
     Write-Step '④ 验收自检'
 
-    $schemaDir = Join-Rel $TargetRoot 'openspec/schemas/superspec'
+    $schemaDir = Join-Rel $TargetRoot 'openspec/schemas/onepress-v26'
     $schemaCount = 0
     if (Test-Path -LiteralPath $schemaDir) {
         $schemaCount = @(Get-ChildItem -LiteralPath $schemaDir -Recurse -File).Count
     }
     $schemaExpected = @(Get-PlanRows -PackRoot $PackRoot -HarnessSet $HarnessSet -Phase 'all' |
-        Where-Object { $_.Target -like 'openspec/schemas/superspec/*' }).Count
-    if ($schemaCount -eq $schemaExpected) { Write-Ok "openspec/schemas/superspec 共 $schemaExpected 文件（含 ui-spec.md / review.md / review-rubric.md / verification.md / code-reviewer.md）" }
-    else { Write-Fail "openspec/schemas/superspec 文件数应为 $schemaExpected，实际 $schemaCount" }
+        Where-Object { $_.Target -like 'openspec/schemas/onepress-v26/*' }).Count
+    if ($schemaCount -eq $schemaExpected) { Write-Ok "openspec/schemas/onepress-v26 共 $schemaExpected 文件（含 ui-spec.md / review.md / review-rubric.md / verification.md / code-reviewer.md）" }
+    else { Write-Fail "openspec/schemas/onepress-v26 文件数应为 $schemaExpected，实际 $schemaCount" }
 
-    $schemaYaml = Join-Rel $TargetRoot 'openspec/schemas/superspec/schema.yaml'
+    $schemaYaml = Join-Rel $TargetRoot 'openspec/schemas/onepress-v26/schema.yaml'
     if (Test-Path -LiteralPath $schemaYaml) {
         $schemaText = [System.IO.File]::ReadAllText($schemaYaml, $script:Utf8NoBom)
         $fallbackCount = ([regex]::Matches($schemaText, 'SKILL FALLBACK')).Count
@@ -1103,15 +1103,15 @@ function Test-Acceptance {
         if ($schemaText -notmatch 'id: verify-report') {
             Write-Fail 'schema.yaml 缺少 verify-report 工件'
         }
-        if ($schemaText -notmatch 'id: review') {
-            Write-Fail 'schema.yaml 缺少 review 工件'
+        if ($schemaText -match 'id: review') {
+            Write-Fail 'schema.yaml 仍含已退役的 review 工件'
         }
         if ($schemaText -notmatch 'Execution: OpenSpec apply') {
             Write-Fail 'schema.yaml plan 指令缺少 Execution: OpenSpec apply 适配'
         }
     }
 
-    $planTemplate = Join-Rel $TargetRoot 'openspec/schemas/superspec/templates/plan.md'
+    $planTemplate = Join-Rel $TargetRoot 'openspec/schemas/onepress-v26/templates/plan.md'
     if (Test-Path -LiteralPath $planTemplate) {
         $planText = [System.IO.File]::ReadAllText($planTemplate, $script:Utf8NoBom)
         $planKeywords = @('**Spec:**', '## Global Constraints', '## Review Focus', '## Evidence Map', '## File Structure', '**Files:**', '**Interfaces:**', '## Self-Review')
@@ -1191,10 +1191,10 @@ function Test-Acceptance {
     $configPath = Join-Rel $TargetRoot 'openspec/config.yaml'
     if (Test-Path -LiteralPath $configPath) {
         $configText = [System.IO.File]::ReadAllText($configPath, $script:Utf8NoBom)
-        if ($configText -notmatch '(?m)^\uFEFF?schema:[ \t]*superspec[ \t]*\r?$') {
-            Write-Fail 'openspec/config.yaml 的 schema 不是 superspec（十一工件序列 brainstorm→…→plan→review→apply→verify-report→verify→finalize 不可用）'
+        if ($configText -notmatch '(?m)^\uFEFF?schema:[ \t]*onepress-v26[ \t]*\r?$') {
+            Write-Fail 'openspec/config.yaml 的 schema 不是 onepress-v26（工件序列 brainstorm→…→plan→apply→verify-report→verify→finalize 不可用）'
         } else {
-            Write-Ok 'openspec/config.yaml schema=superspec'
+            Write-Ok 'openspec/config.yaml schema=onepress-v26'
         }
         if ($configText -notmatch '(?m)^rules:[ \t]*\r?$') {
             Write-Fail 'openspec/config.yaml 缺少顶层 rules（规则不会按工件注入）'

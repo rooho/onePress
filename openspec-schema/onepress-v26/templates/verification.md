@@ -88,7 +88,7 @@ exit code: <0>
 - **Mode**: `subagent | human-fresh-session`
 - **Packet**: `code-review-packet.md | current-session diff` (`BASE_SHA..HEAD_SHA` diff + design + tasks + specs)
 - **Reviewer**: `<agent name / human>`
-- **Protocol**: `openspec/schemas/superspec/templates/code-reviewer.md`
+- **Protocol**: `openspec/schemas/onepress-v26/templates/code-reviewer.md`
 - **Critical**: `0`
 - **Important**: `0`
 - **Debatable**: `<n>`

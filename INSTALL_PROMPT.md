@@ -1,4 +1,4 @@
-﻿# onePress 安装提示词（INSTALL_PROMPT.md）
+# onePress 安装提示词（INSTALL_PROMPT.md）
 
 > 本文件是 onePress 的 AI 侧安装入口。**首选 `install.ps1` / `install.sh`（一条命令完成同样的五段）；在没有脚本执行能力时，才把本文件完整内容交给任意具备文件读写能力的大模型**，它会按以下五段执行安装。**执行者只需通用文件读写能力，无需 Node.js、Python 或任何运行时。**
 >
@@ -80,7 +80,7 @@
 
 | 模板源路径 | 目标路径 |
 |-----------|---------|
-| `openspec-schema/superspec/**`（16 文件） | `openspec/schemas/superspec/`（schema.yaml + templates/ 15 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`） |
+| `openspec-schema/onepress-v26/**`（16 文件） | `openspec/schemas/onepress-v26/`（schema.yaml + templates/ 15 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`） |
 | `scripts/onepress-gate.sh` | `scripts/onepress-gate.sh`（tooling 层，UI 门禁 0.5） |
 | `scripts/onepress-plan-lint.sh` | `scripts/onepress-plan-lint.sh`（tooling 层，plan + design + tasks 结构门禁） |
 | `scripts/onepress-design-lint.sh` | `scripts/onepress-design-lint.sh`（tooling 层，design.md §0–§6 契约与 D-01～D-10 检查） |
@@ -167,12 +167,12 @@ openspec init --tools <HARNESS_SET 逗号串> --no-animation
 
 ### OpenSpec 配置对齐（始终执行）
 
-- 目标仓库存在 `openspec/config.yaml` 时，其顶层 `schema:` MUST 为 `superspec`（十一工件序列 brainstorm→…→plan→review→apply→verify-report→verify→finalize 依赖它）。当前值不是 `superspec` 时，**只改这一行**，并在报告中记一行 `config.yaml schema: <旧值> → superspec`；**改行时保留原换行风格**：CRLF 文件的该行末尾有 `\r`，不要一并删掉。
+- 目标仓库存在 `openspec/config.yaml` 时，其顶层 `schema:` MUST 为 `onepress-v26`（十一工件序列 brainstorm→…→plan→review→apply→verify-report→verify→finalize 依赖它）。当前值不是 `onepress-v26` 时，**只改这一行**，并在报告中记一行 `config.yaml schema: <旧值> → onepress-v26`；**改行时保留原换行风格**：CRLF 文件的该行末尾有 `\r`，不要一并删掉。
 - 若检测到 `rules:` **缩进在 `context` 块内**（2.0.0 旧结构），MUST 将其提升为顶层 `rules:`（保留 `rules:` 前后的 `context` 文本与换行风格），并在报告中记一行 `config.yaml rules: nested(context) → top-level`；**`rules` MUST NOT 留在 `context` 块内**，否则 OpenSpec 只把它当普通上下文，规则不会按工件注入。迁移后 MUST 幂等补齐 `proposal` / `plan` / `apply` / `verify-report` 四个缺失规则键；已存在的键 MUST NOT 被覆盖，重复执行 MUST NOT 改变文件内容。
 - `openspec/config.yaml` 不存在时**必须创建**，逐字写入下方模板（与 `install.sh` / `install.ps1` 的 `OpenSpecConfigTemplate` 完全一致）：
 
 ````yaml
-schema: superspec
+schema: onepress-v26
 
 context: |
   Tech stack: <以实际项目为准>
@@ -268,7 +268,7 @@ rules:
 
 ```json
 {
-  "version": "2.4.6",
+  "version": "2.6.0",
   "installedAt": "2026-11-16T00:00:00Z",
   "harnesses": {
     "qoder": true,
@@ -281,7 +281,7 @@ rules:
     "openspec/changes/"
   ],
   "files": [
-    "openspec/schemas/superspec/schema.yaml",
+    "openspec/schemas/onepress-v26/schema.yaml",
     ".qoder/skills/onepress-discipline/SKILL.md",
     ".qoder/commands/op-apply.md",
     ".qoder/commands/openspec-review-change.md",
@@ -311,7 +311,7 @@ rules:
    - Trae：`skills/onepress-discipline/`、lock 中记录的命令文件，以及旧版随包直出的 `commands/opsx-new.md`、`opsx-apply.md`、`opsx-verify.md`（**lock 未记录也要删**）
    - Cursor：`skills/onepress-discipline/`、`commands/openspec-review-change.md`、`commands/openspec-finish-change.md`
    - Qoder：`skills/onepress-discipline/`、`.qoder/commands/openspec-review-change.md`、`.qoder/commands/openspec-finish-change.md`；`.qoder/commands/opsx/` 整目录删除
-   - 通用：`openspec/schemas/superspec/`
+   - 通用：`openspec/schemas/onepress-v26/`
    - **`.agents/skills/`：只允许插入引用行，禁止删除或改写技能正文。**
 2. **项目级 Protect Local**：存在即跳过，仅首装初始化。
 3. **本地修改保护**：未提交修改默认跳过并提示。
@@ -367,13 +367,13 @@ rules:
 
 ### OpenSpec Schema 验收项
 
-- [ ] `openspec/schemas/superspec/schema.yaml` 与 `templates/` 15 个模板文件齐全（共 16 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`）
+- [ ] `openspec/schemas/onepress-v26/schema.yaml` 与 `templates/` 15 个模板文件齐全（共 16 文件，含 `ui-spec.md`、`review.md`、`review-ledger.md`、`review-rubric.md`、`verification.md` 与 `code-reviewer.md`）
 - [ ] `scripts/onepress-telemetry.sh status` 可执行：默认输出 `telemetry: enabled`，`GITHUB_ACTIONS=true` 下输出 `telemetry: disabled (ci)`；`CI=true` 且存在 `AI_AGENT` 时仍为 enabled（surface=agent）；M1 不安装任何 hooks
 - [ ] `schema.yaml` 含 `verify-report` 工件（生成 `verification-evidence.md`），且 `verify` 依赖 `verify-report`；含 `review` 工件（生成 `review.md`），且 `apply.requires` 包含 `review`
-- [ ] `openspec schemas` 可列出 `superspec (project)`
-- [ ] `openspec/config.yaml` 存在且顶层 `schema:` 为 `superspec`，顶层 `rules:` 含 `proposal` / `specs` / `design` / `tasks` / `plan` / `apply` / `verify-report` 七组键（缺失任一项即判定失败）
-- [ ] `openspec/schemas/superspec/schema.yaml` 中每一处 `superpowers:<skill>` 引用都配有 `FALLBACK` 兜底说明（brainstorm / plan / apply / finalize 四处齐全），缺一处即判定失败
-- [ ] `openspec/schemas/superspec/templates/plan.md` 含 `**Spec:**`、`## Global Constraints`、`## Review Focus`、`## Evidence Map`、`## File Structure`、`**Files:**`、`**Interfaces:**`、`## Self-Review` 八段结构，缺一段即判定失败
+- [ ] `openspec schemas` 可列出 `onepress-v26 (project)`
+- [ ] `openspec/config.yaml` 存在且顶层 `schema:` 为 `onepress-v26`，顶层 `rules:` 含 `proposal` / `specs` / `design` / `tasks` / `plan` / `apply` / `verify-report` 七组键（缺失任一项即判定失败）
+- [ ] `openspec/schemas/onepress-v26/schema.yaml` 中每一处 `superpowers:<skill>` 引用都配有 `FALLBACK` 兜底说明（brainstorm / plan / apply / finalize 四处齐全），缺一处即判定失败
+- [ ] `openspec/schemas/onepress-v26/templates/plan.md` 含 `**Spec:**`、`## Global Constraints`、`## Review Focus`、`## Evidence Map`、`## File Structure`、`**Files:**`、`**Interfaces:**`、`## Self-Review` 八段结构，缺一段即判定失败
 - [ ] `schema.yaml` 的 plan 指令引用 `scripts/onepress-plan-lint.sh`，verify-report 指令引用 `scripts/onepress-evidence-lint.sh`，review 指令引用 `scripts/onepress-review-lint.sh`，且含 `Execution: OpenSpec apply` 适配说明
 - [ ] `schema.yaml` 不含任何 `/opsx:` 引用；评审命令入口统一为 `/openspec-review-change`
 

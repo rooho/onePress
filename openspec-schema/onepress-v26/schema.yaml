@@ -1,92 +1,9 @@
-name: SuperSpec
-version: 8
+name: onepress-v26
+version: 1
 description: >
-  Spec-driven workflow integrated with Superpowers skills.
-  brainstorm → proposal → design → specs → tasks → plan → review → apply →
-  verify-report → verify → finalize.
-  design is optional in the DAG (produced from brainstorm + proposal but not
-  required by tasks); when present it MUST satisfy the ADR / Non-Goals / Risks
-  contract. review is a required DAG artifact produced from plan: for UI
-  changes it records the L1/L2/L3 pre-apply review and freezes the approved
-  contract hash; for non-UI changes it records `Result: SKIP`. apply requires
-  review, so the design review can no longer be bypassed by prose alone.
-  Apply is both a DAG artifact (generates apply.md, a minimal receipt)
-  and a top-level apply: phase block (canonical /openspec-apply-change instruction
-  body). Verify requires verify-report (which requires apply), so
-  /openspec-verify-change cannot run before the verify-report artifact and
-  /openspec-apply-change have executed. Finalize requires verify and is reached via
-  /openspec-continue-change after verify reports PASS; its instruction executes
-  the git-side closeout directly (merge worktree branch back into the
-  feature branch, push the branch — which updates an existing spec
-  pre-review PR if one was opened between plan and apply, or creates
-  a remote tracking branch otherwise — and post a code-reviewer
-  onboarding comment on the PR if one exists) and records the outcome
-  in finalize.md.
-  Apply uses git worktrees + subagent-driven-development (brings TDD and
-  code-review transitively). executing-plans is documented only as a
-  fallback for platforms without subagent support. v3 (historical):
-  finalize was promoted from a manual post-verify step to a real DAG
-  artifact, with its instruction invoking
-  superpowers:finishing-a-development-branch. v4 (historical): finalize's
-  instruction is rewritten to execute the git-side closeout directly;
-  the skill is retained as a manual escape hatch for non-canonical flows
-  (solo merge-to-main, brand-new PR via the skill, keep-as-is,
-  discard — note that "no pre-review PR" is handled by the
-  canonical closeout, not the escape hatch). Apply step 0
-  wording is also updated to recommend a user-created feature branch
-  as the canonical starting state (previously the schema recommended
-  starting on the integration branch).
-  v5 (historical): every Superpowers skill reference is now optional.
-  brainstorm / plan / apply / finalize each carry an explicit inline
-  FALLBACK (plan: write plan.md inline; apply: 2c inline executor;
-  finalize: inline closeout modes) and must never halt because a
-  skill is missing. This makes the schema self-contained for harnesses
-  that install onePress without the upstream Superpowers plugin.
-  The plan artifact also carries a self-contained rigor contract:
-  Spec path, Global Constraints, Review Focus, File Structure,
-  per-task Files and Interfaces, anti-placeholder rules, and a
-  five-point Self-Review.
-  v6 (historical): V2.2 pragmatic fusion. design carries an ADR /
-  Non-Goals / Risks contract; specs carry Given/When/Then scenarios;
-  tasks carry exact file paths and RED-GREEN-REFACTOR micro-steps;
-  apply carries the TDD, root-cause debugging and fresh-evidence
-  iron laws; a verify-report artifact (verification-evidence.md)
-  sits between apply and verify, collects fresh terminal evidence and
-  one cold-context code review, and the verify artifact requires it.
-  Two deterministic scripts back the contract:
-  onepress-plan-lint.sh (plan + design + tasks) and
-  onepress-evidence-lint.sh (verification evidence).
-  v7 (current): the pre-apply design review is promoted from a hidden
-  apply-time prose check to a real DAG artifact. `review` requires
-  `plan`, generates `review.md`, and `apply.requires` now includes
-  `review`. `review.md` is written only when the review converges
-  (`P0 = 0`, `P1 = 0`) and a human approves the UI contract, or when
-  the change is non-UI (`Result: SKIP`). Failed rounds stay in
-  `.review/round-<n>.md`, so the artifact's existence is a
-  deterministic apply gate. `review.md` records SHA-256 hashes of
-  ui-spec.md, sandbox-preview.html and plan.md; any later edit to
-  those files invalidates the review. `onepress-review-lint.sh`
-  verifies the receipt and hashes before apply. `design.requires`
-  also gains `proposal` because the design artifact reads the
-  `**UI Change**` decision from proposal.md.
-  v8 (current): the verification loop becomes stateful. A companion
-  `review-ledger.md` (append-only; `F-<n>` ids with
-  `<file>::<defect-class>` fingerprints) becomes the single source of
-  cross-round review state: apply.md keeps only the current iteration plus
-  a pointer, and verification-evidence.md is regenerated per round. Cold
-  review reads five inputs (range, design, tasks, specs, ledger) and
-  reviews an increment plus a regression surface, except in the round that
-  declares PASS, which MUST use the full BASE..HEAD range. Rounds are
-  capped at 3 with ESCALATE beyond that, and a repeated fingerprint forces
-  a module rewrite plus a boundary matrix (FORCE-REWRITE). `Debatable`
-  findings have no reproducible input, are recorded, and never block. New
-  tooling: `onepress-verify.sh` orchestrates evidence from plan.md's
-  Evidence Map with scope tiers, summary-only output, `--range` and
-  `--churn`. Gate SKIP splits into `not-applicable` and `no-coverage`, the
-  latter failing required gates; gate 4 detects pytest, vitest or npm test.
-  The review command is renamed `openspec-review-change`, and 14 flat
-  `/op-<key>` entry files forward to the canonical names.
-
+  onePress V2.6.0 精简 schema。proposal → design → specs → tasks → plan →
+  apply → verify-report → verify → finalize。review 前置门禁与哈希审批已退役，
+  工程纪律由 Superpowers requesting-code-review 与 Otest 确定性验证承接。
 artifacts:
   - id: brainstorm
     generates: brainstorm.md
@@ -400,73 +317,6 @@ artifacts:
     requires:
       - tasks
 
-  - id: review
-    generates: review.md
-    description: Pre-apply design review gate (UI changes) or SKIP receipt (non-UI changes)
-    template: review.md
-    instruction: |
-      PRE-APPLY DESIGN REVIEW GATE (onePress).
-
-      This artifact is the only bridge between plan and apply. Apply MUST
-      NOT start until review.md exists with `Result: PASS` (UI change) or
-      `Result: SKIP` (non-UI change). Do NOT write business code here.
-
-      0. Read `**UI Change**: yes|no` from proposal.md.
-         - If `no`: write review.md with `Result: SKIP (UI Change: no)`,
-           `P0: 0`, `P1: 0`, `Review-Status: N/A`, and stop. This artifact
-           is complete; do not create ui-spec.md or sandbox-preview.html.
-         - If `yes`: continue with steps 1-6.
-
-      1. Inputs (read-only): proposal.md, design.md (if present),
-         specs/**/*.md, tasks.md, plan.md, ui-spec.md,
-         sandbox-preview.html, docs/design-system/projectbaseline/MASTER.md,
-         and templates/review-rubric.md. Review from these files, not from
-         conversation memory. If the harness provides `/openspec-review-change`, it is
-         a shortcut for the same procedure; otherwise execute it inline.
-
-      2. L1 deterministic preflight: when Playwright and
-         @axe-core/playwright are available, run the sandbox preflight
-         from review-rubric.md section 6. Record PASS/FAIL/SKIP. Missing
-         dependencies are SKIP; do not install packages.
-
-      3. L2 cold-context review: dispatch a zero-history subagent when
-         the harness supports one; otherwise use a fresh session with only
-         the inputs above. Evaluate review-rubric.md sections 1-4. Every
-         finding MUST cite a ui-spec section or a DOM selector; findings
-         without evidence are recorded as `no-evidence`, are not scored,
-         and MUST NOT block. The blocking criterion is `P0 = 0` and
-         `P1 = 0`.
-
-      4. Fix and re-run: revise only ui-spec.md and
-         sandbox-preview.html, then re-run L1/L2. Write each round to
-         `.review/round-<n>.md` (create `.review/` if needed). Maximum 3
-         rounds. If the review does not converge, record `ESCALATE` in the
-         round file and stop; do NOT create review.md.
-
-      5. L3 human approval: only a human may set ui-spec.md line 3 to
-         `> Review-Status: APPROVED`. The agent MUST NOT self-approve.
-
-      6. On convergence, compute SHA-256 for ui-spec.md,
-         sandbox-preview.html and plan.md (use `sha256sum`, or
-         `shasum -a 256` when sha256sum is unavailable). Write review.md
-         from templates/review.md with:
-         - `Result: PASS`
-         - `P0: 0`, `P1: 0`
-         - `L1`, `L2`, `L3: APPROVED (<approver>, <date>)`
-         - `ui-spec-sha256`, `sandbox-sha256`, `plan-sha256`
-         - the Findings table and final conclusion.
-         review.md is the DAG receipt: its existence means apply is
-         unblocked. Any later change to ui-spec.md, sandbox-preview.html
-         or plan.md invalidates it: delete review.md, reset
-         `Review-Status` to PENDING, and re-run this artifact
-         (incremental review of the changed sections is enough).
-
-      Validation: `bash scripts/onepress-review-lint.sh --change <change-dir>`
-      MUST exit 0 before apply. The lint checks Result, P0/P1, L3 approval,
-      and the three hashes against the current files.
-    requires:
-      - plan
-
   - id: apply
     generates: apply.md
     description: Implementation receipt confirming the apply phase completed
@@ -482,7 +332,7 @@ artifacts:
       phase block. Verification outcome is recorded in verify.md
       (Overall Decision section), not here.
     requires:
-      - review
+      - tasks
 
   - id: verify-report
     generates: verification-evidence.md
@@ -923,7 +773,7 @@ artifacts:
                  Implements OpenSpec change `<change-name>`.
 
                  Full artifacts are in `openspec/changes/<change-name>/`. The
-                 superspec-generated code-reviewer orientation is posted as a
+                 onepress-v26-generated code-reviewer orientation is posted as a
                  comment on this PR.
                  EOF
                  )"
@@ -974,7 +824,7 @@ artifacts:
          finalize.md and return.
 
       b. Build the comment body. The body starts with the literal
-         marker `<!-- superspec:finalize-comment -->` on its own
+         marker `<!-- onepress-v26:finalize-comment -->` on its own
          line, followed by sections per the body template. The
          agent MUST summarize content from proposal.md /
          retrospective.md in its own words (200-400 words target,
@@ -984,7 +834,7 @@ artifacts:
 
          Body template:
 
-         <!-- superspec:finalize-comment -->
+         <!-- onepress-v26:finalize-comment -->
          ## Superspec finalize — code review orientation
 
          This PR contains the implementation and the full openspec
@@ -1036,17 +886,17 @@ artifacts:
 
          REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
          EXISTING=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" \
-           --jq '.[] | select(.body | startswith("<!-- superspec:finalize-comment -->")) | .id' | head -1)
+           --jq '.[] | select(.body | startswith("<!-- onepress-v26:finalize-comment -->")) | .id' | head -1)
 
       d. If EXISTING is non-empty, edit in place:
 
          gh api -X PATCH "repos/$REPO/issues/comments/$EXISTING" \
-           -f body=@/tmp/superspec-finalize-comment.md
+           -f body=@/tmp/onepress-v26-finalize-comment.md
          Record `PR comment: edited-existing` in finalize.md.
 
          Otherwise, post a new comment:
 
-         gh pr comment "$PR_NUMBER" --body-file /tmp/superspec-finalize-comment.md
+         gh pr comment "$PR_NUMBER" --body-file /tmp/onepress-v26-finalize-comment.md
          Record `PR comment: posted` in finalize.md.
 
       e. On any failure (gh missing, draft PR with comments
@@ -1090,7 +940,7 @@ artifacts:
 
       After the skill returns:
       1. Hand-write finalize.md from
-         openspec/schemas/superspec/templates/finalize.md, picking
+         openspec/schemas/onepress-v26/templates/finalize.md, picking
          the matching Outcome value (`merge-locally`, `pr-created`,
          `kept-as-is`, or `discarded`).
       2. Commit finalize.md to whichever branch is appropriate for
@@ -1111,7 +961,7 @@ artifacts:
       - verify
 
 apply:
-  requires: [plan, review]
+  requires: [tasks]
   tracks: tasks.md
   instruction: |
     SANDBOX-AS-PRODUCTION (onePress, UI changes only):
@@ -1125,15 +975,6 @@ apply:
     and class lists MUST NOT change.
     Changes with `**UI Change**: no` skip both stages.
 
-    REVIEW LOCK (onePress): this phase requires both `review.md` and, for
-    UI changes, `ui-spec.md` line 3 `> Review-Status: APPROVED`.
-    - Read `review.md`; if it is missing, or `Result` is not `PASS`/`SKIP`,
-      STOP and produce the `review` artifact first.
-    - If `ui-spec.md` exists, its `Review-Status` must be `APPROVED`.
-      Agent MUST NOT self-approve.
-    - Run `bash scripts/onepress-review-lint.sh --change <change-dir>`;
-      a non-zero exit means the review is missing, stale (hashes changed),
-      or not approved. STOP and re-run the review artifact.
 
     V2.2 EXECUTION IRON LAWS (all changes):
     1. TDD iron law: for every logic task, the first output MUST be the
