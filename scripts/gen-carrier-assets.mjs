@@ -17,9 +17,8 @@ const SKILLS = [
 ];
 const REFERENCES = SKILLS[0].references;
 
-// 单一载体定义：claude 的投影落在仓库根 .claude/，其余四个落在 pack/<carrier>/。
+// 四载体定义：投影均落在 pack/<carrier>/。
 const CARRIERS = [
-  { name: 'claude', base: root => join(resolve(root, '..'), '.claude'), skill: true },
   { name: 'cursor', base: root => join(resolve(root), 'cursor'), skill: true },
   { name: 'qoder', base: root => join(resolve(root), 'qoder'), skill: false },
   { name: 'opencode', base: root => join(resolve(root), 'opencode'), skill: false },

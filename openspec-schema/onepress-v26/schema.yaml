@@ -1099,7 +1099,7 @@ apply:
        "If subagents are available, use superpowers:subagent-
        driven-development instead of this skill." executing-plans
        exists for platforms or sessions without Task-tool /
-       subagent support. On Claude Code, subagents ARE available,
+       subagent support. On harnesses with subagent support, subagents ARE available,
        so this path should not be used under normal circumstances.
 
        If you must use 2b (e.g. running in a constrained runtime
