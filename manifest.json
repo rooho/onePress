@@ -10,11 +10,11 @@
     "templates": 15
   },
   "counts": {
-    "files": 154,
-    "tooling": 22,
+    "files": 155,
+    "tooling": 23,
     "layers": {
       "harness": 114,
-      "tooling": 25,
+      "tooling": 26,
       "installer": 9,
       "not-installed": 6
     }
@@ -201,7 +201,8 @@
       "scripts/onepress-telemetry.sh",
       "scripts/onepress-verify.sh",
       "scripts/sandbox-preflight.spec.ts",
-      "scripts/onepress-postdeploy.sh"
+      "scripts/onepress-postdeploy.sh",
+      "scripts/onepress-ui-lint.mjs"
     ],
     "installer": [
       "ASSETS.md",
@@ -377,6 +378,7 @@
     "trae/commands/openspec-finish-change.md": "trae/commands/openspec-finish-change.md",
     "trae/commands/openspec-review-change.md": "trae/commands/openspec-review-change.md",
     "trae/skills/onepress-discipline/SKILL.md": "trae/skills/onepress-discipline/SKILL.md",
-    "scripts/onepress-postdeploy.sh": "scripts/onepress-postdeploy.sh"
+    "scripts/onepress-postdeploy.sh": "scripts/onepress-postdeploy.sh",
+    "scripts/onepress-ui-lint.mjs": "scripts/onepress-ui-lint.mjs"
   }
 }

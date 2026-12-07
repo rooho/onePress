@@ -2,7 +2,7 @@
 
 > 本文件是 onePress 的 AI 侧安装入口。**首选 `install.ps1` / `install.sh`（一条命令完成同样的五段）；在没有脚本执行能力时，才把本文件完整内容交给任意具备文件读写能力的大模型**，它会按以下五段执行安装。**执行者只需通用文件读写能力，无需 Node.js、Python 或任何运行时。**
 >
-> **平台前提**：本版本要求 **OpenSpec >= 2.0.0**（skills 交付形态）。1.x 环境请改用 onePress v1.1.0。Otest 运行时要求 Node.js 22+，隔离重试验收要求 Playwright 1.62+。
+> **平台前提**：本版本要求 **OpenSpec >= 2.0.0**（skills 交付形态）。1.x 环境请改用 onePress v1.1.0。Otest 运行时要求 Node.js 22+，隔离重试验收要求 Playwright 1.65+。
 
 ## ⓿ 最快路径（MUST 优先尝试）
 

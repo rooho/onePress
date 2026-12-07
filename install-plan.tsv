@@ -138,4 +138,5 @@ tooling	scripts/onepress-telemetry.sh	scripts/onepress-telemetry.sh
 tooling	scripts/onepress-verify.sh	scripts/onepress-verify.sh
 tooling	scripts/sandbox-preflight.spec.ts	scripts/sandbox-preflight.spec.ts
 tooling	scripts/onepress-postdeploy.sh	scripts/onepress-postdeploy.sh
+tooling	scripts/onepress-ui-lint.mjs	scripts/onepress-ui-lint.mjs
 project-generated	docs/ui-components.md	docs/ui-components.md

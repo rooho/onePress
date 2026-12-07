@@ -11,7 +11,7 @@ onePress targets teams with **no dedicated designer**, where developers drive th
 
 First-class support for four harnesses: `.qoder/`, `.opencode/`, `.trae/` and `.cursor/`. Zero runtime dependencies — any model with file read/write access can install it.
 
-Otest v2.6.0 adds four independent commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel. Otest tooling has 22 logical items, including `scripts/onepress-otest.mjs`, `scripts/onepress-otest.sh`, `scripts/onepress-otest.ps1`, `scripts/gen-carrier-assets.mjs`, `otest/templates/otest.config.json`, `otest/templates/gitignore`, `otest/templates/playwright.config.ts`, `otest/templates/contracts/example.contract.ts`, `otest/templates/tests/otest/fixtures.ts`, `otest/templates/tests/otest/guard.spec.ts`, `otest/templates/tests/otest/seed.spec.ts`, `otest/templates/tests/otest/smoke/smoke.spec.ts`, and `otest/templates/tests/otest/a11y/smoke.spec.ts`.
+Otest v2.6.0 adds four independent commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel, targets Playwright 1.65, and supports an optional Chrome DevTools Protocol backend via `OTEST_CDP_ENDPOINT`. Otest tooling has 12 logical items, including `scripts/onepress-otest.mjs`, `scripts/onepress-otest.sh`, `scripts/onepress-otest.ps1`, `scripts/gen-carrier-assets.mjs`, `otest/templates/otest.config.json`, `otest/templates/gitignore`, `otest/templates/playwright.config.ts`, `otest/templates/contracts/example.contract.ts`, `otest/templates/tests/otest/fixtures.ts`, `otest/templates/tests/otest/guard.spec.ts`, `otest/templates/tests/otest/seed.spec.ts`, `otest/templates/tests/otest/smoke/smoke.spec.ts`, and `otest/templates/tests/otest/a11y/smoke.spec.ts`. v2.6.0 also ships the `onepress-ui-shadcn` skill (Tailwind v4 × shadcn/ui v4 tokens plus a WCAG 2.2 AA reference) and `scripts/onepress-ui-lint.mjs`.
 
 **Release support matrix (v2.6.0):** Linux is verified locally with the full `run-all-verifications.sh` suite. macOS and Windows are declared **STATIC-VERIFIED (No Remote Runner)** — `.github/workflows/ci.yml` keeps the three-OS matrix and is validated for YAML structure, but no remote runner evidence is attached to this release. GATE-V26-05A is the blocking local gate; GATE-V26-05B is non-blocking.
 
@@ -25,7 +25,7 @@ Otest v2.6.0 adds four independent commands (`/otest-init`, `/otest-run`, `/otes
 | OpenSpec CLI | `npm install -g @fission-ai/openspec@latest` (**>= 2.0.0**; on 1.x use onePress v1.1.0 instead) |
 | UI design foundation (optional) | `npm install -g ui-ux-pro-max-cli` + `uipro init --ai <harness> --offline`, or pass `--ui-ux-pro-max install` at install time (default `skip`); when absent it reports `SKIP` and falls back to hand-filled contracts |
 | AI assistant | Qoder / OpenCode / Trae / Cursor / any agent with file and command access |
-| Otest runtime | Node.js 22+; Playwright 1.62+ for isolated-retry acceptance |
+| Otest runtime | Node.js 22+; Playwright 1.65+ for isolated-retry acceptance |
 
 ---
 
@@ -96,6 +96,7 @@ The unselected harness gets no directory created and no files written. `onePress
 | `.opencode/` | `opencode.json`, `agent/ux-architect.md`, `commands/op-*.md` (14), `commands/openspec-review-change.md`, `commands/openspec-finish-change.md`, `skills/superpowers-tdd/` | harness | OpenCode selected |
 | `.qoder/skills/onepress-discipline/SKILL.md` | Thirteen iron rules (contract / triage / retrieval / sandbox / gates / token / states / a11y / anti-mistake / pre-code review / TDD + root-cause / verification locks / task + design contract) + TDD discipline | harness | Qoder selected |
 | `.agents/skills/openspec-*/SKILL.md` (12) | OpenSpec 2.0 workflow skills; one reference line added after frontmatter, body untouched | harness | always (shared by all harnesses) |
+| `.agents/skills/onepress-{otest,ui-shadcn}/` | onePress-managed shared skills: Otest playbooks; Tailwind v4 × shadcn/ui v4 tokens + a11y reference (Cursor also receives a projection) | harness | always |
 | `.trae/skills/onepress-discipline/SKILL.md` | Thirteen iron rules + TDD discipline (Trae carrier) | harness | Trae selected |
 | `.trae/commands/openspec-review-change.md` | onePress-managed review command (internal; user entry `/op-review`) | harness | Trae selected |
 | `.trae/commands/openspec-finish-change.md` | onePress-managed combined closeout (internal command; user entry `/op-finish`) | harness | Trae selected |
@@ -431,27 +432,33 @@ onePress/                    # release pack root (generated from studio/pack/)
 ├── INSTALL_PROMPT.md       # AI install entry (five sections, script-equivalent fallback)
 ├── install.ps1             # Windows installer (detect/write/check/report in one command)
 ├── install.sh              # macOS / Linux installer
-├── opencode/               # OpenCode harness assets (19 files)
+├── opencode/               # OpenCode harness assets (23 files)
 │   ├── opencode.json
 │   ├── agent/ux-architect.md
 │   ├── commands/op-*.md    # 14 user entries (/op-<key>)
+│   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
 │   ├── commands/openspec-finish-change.md
 │   └── skills/superpowers-tdd/SKILL.md
-├── qoder/                  # Qoder harness assets (18 files)
+├── qoder/                  # Qoder harness assets (22 files)
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── skills/testing-impl-story/SKILL.md
 │   ├── commands/op-*.md    # 14 user entries
+│   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
 │   └── commands/openspec-finish-change.md
-├── trae/                   # Trae harness assets (17 files)
+├── trae/                   # Trae harness assets (21 files)
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── commands/op-*.md    # 14 user entries
+│   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
 │   └── commands/openspec-finish-change.md
-├── cursor/                 # Cursor harness assets (17 files)
+├── cursor/                 # Cursor harness assets (27 files)
 │   ├── skills/onepress-discipline/SKILL.md
+│   ├── skills/onepress-otest/       # SKILL.md + 3 references
+│   ├── skills/onepress-ui-shadcn/   # SKILL.md + references/tokens-and-a11y.md
 │   ├── commands/op-*.md    # 14 user entries
+│   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
 │   └── commands/openspec-finish-change.md
 ├── scripts/                # Pack-side scripts
@@ -464,12 +471,16 @@ onePress/                    # release pack root (generated from studio/pack/)
 │   ├── onepress-postdeploy.sh  # post-deploy entry: run / register-defect / to-openspec / doctor (installed)
 │   ├── onepress-telemetry.sh  # local JSONL telemetry (installed)
 │   ├── onepress-telemetry.ps1  # Windows peer writer with spool fallback (installed)
+│   ├── onepress-otest.mjs / .sh / .ps1  # Otest pipeline entry (installed)
+│   ├── gen-carrier-assets.mjs  # carrier projection generator (installed)
+│   ├── onepress-ui-lint.mjs  # UI token + static a11y lint (installed)
+│   ├── onepress-skills-prune.sh / .ps1  # pre-install skill prune (installed)
 │   ├── sandbox-preflight.spec.ts  # L1 pre-flight (installed, optional deps)
 │   └── onepress-registry-append.sh  # Append a component row (shipped, run manually)
 └── openspec-schema/onepress-v26/   # Schema installed into target repos (16 files, incl. templates/ui-spec.md + review.md + review-ledger.md + review-rubric.md + verification.md + code-reviewer.md)
 ```
 
-> Tooling logical items count **10** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written; `onepress-postdeploy.sh` is the post-deploy verification entry (`run` / `register-defect` / `to-openspec` / `doctor`).
+> Tooling logical items count **23** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written; `onepress-postdeploy.sh` is the post-deploy verification entry (`run` / `register-defect` / `to-openspec` / `doctor`).
 
 > `blueprint/` (iteration blueprints) and `openspec/` (this toolkit's own spec workspace) live in the **studio repo**, never in this release pack. The release pack is generated from `studio/pack/`.
 
