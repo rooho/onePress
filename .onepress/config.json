@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "2.6.0",
+  "runtime": {
+    "minNodeVersion": "22.12.0",
+    "openSpecVersion": ">=2.3.0",
+    "superpowersVersion": ">=7.0.2"
+  },
+  "uiStack": {
+    "cssFramework": "tailwindcss-v4",
+    "tokenFormat": "oklch",
+    "forbidRawColors": true,
+    "componentSystem": "shadcn-v4",
+    "foundation": "base-ui",
+    "vueAdapter": "shadcn-vue-reka-ui",
+    "registryPath": "registry.json",
+    "a11y": {
+      "standard": "wcag22aa",
+      "colorSchemes": ["light", "dark"],
+      "failOnImpact": ["critical", "serious"]
+    }
+  },
+  "readonlyGuard": {
+    "enabled": true,
+    "blockServiceWorkers": true,
+    "allowedMethods": ["GET", "HEAD", "OPTIONS"],
+    "allowPostPaths": ["/api/v1/search", "/api/v1/auth/refresh"],
+    "graphql": {
+      "endpoints": ["**/graphql"],
+      "allowQueryOperations": true,
+      "blockMutations": true,
+      "blockSubscriptions": true
+    },
+    "trpc": {
+      "endpoints": ["**/api/trpc/**"],
+      "blockPostMutations": true
+    }
+  },
+  "execution": {
+    "playwrightMinVersion": "1.65.1",
+    "retries": 2,
+    "retryStrategy": "isolated",
+    "agentReporter": "failures",
+    "fullReporters": ["ctrf", "sarif-2.1.0"],
+    "lane2MaxCliSteps": 10,
+    "lane3RequireExplicitFlag": true,
+    "playwrightMcpMinVersion": "0.0.86",
+    "devtoolsMcpEnabled": false,
+    "devtoolsMcpMinVersion": ">1.14.1",
+    "devtoolsMcpRequiredFlags": ["--isolated", "--slim", "--javascriptEvaluation", "false", "--no-usage-statistics", "--no-performance-crux"]
+  },
+  "defectBridge": {
+    "mode": "draft-only",
+    "dedupLedgerPath": ".onepress/otest/defect-ledger.json",
+    "forbidAssertionWeakening": true
+  }
+}

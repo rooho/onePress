@@ -432,35 +432,39 @@ onePress/                    # release pack root (generated from studio/pack/)
 ├── INSTALL_PROMPT.md       # AI install entry (five sections, script-equivalent fallback)
 ├── install.ps1             # Windows installer (detect/write/check/report in one command)
 ├── install.sh              # macOS / Linux installer
-├── opencode/               # OpenCode harness assets (23 files)
+├── opencode/               # OpenCode harness assets (24 files)
 │   ├── opencode.json
 │   ├── agent/ux-architect.md
 │   ├── commands/op-*.md    # 14 user entries (/op-<key>)
 │   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
 │   ├── commands/openspec-finish-change.md
+│   ├── plugin/onepress-guard.ts  # four-carrier hook adapter (installed)
 │   └── skills/superpowers-tdd/SKILL.md
-├── qoder/                  # Qoder harness assets (22 files)
+├── qoder/                  # Qoder harness assets (23 files)
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── skills/testing-impl-story/SKILL.md
 │   ├── commands/op-*.md    # 14 user entries
 │   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
-│   └── commands/openspec-finish-change.md
-├── trae/                   # Trae harness assets (21 files)
+│   ├── commands/openspec-finish-change.md
+│   └── settings.json       # PreToolUse / PostToolUse / Stop hard guard (installed)
+├── trae/                   # Trae harness assets (22 files)
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── commands/op-*.md    # 14 user entries
 │   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
-│   └── commands/openspec-finish-change.md
-├── cursor/                 # Cursor harness assets (27 files)
+│   ├── commands/openspec-finish-change.md
+│   └── hooks.json          # PreToolUse / PostToolUse / Stop hard guard (installed)
+├── cursor/                 # Cursor harness assets (28 files)
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── skills/onepress-otest/       # SKILL.md + 3 references
 │   ├── skills/onepress-ui-shadcn/   # SKILL.md + references/tokens-and-a11y.md
 │   ├── commands/op-*.md    # 14 user entries
 │   ├── commands/otest-*.md # 4 Otest entries
 │   ├── commands/openspec-review-change.md
-│   └── commands/openspec-finish-change.md
+│   ├── commands/openspec-finish-change.md
+│   └── hooks.json          # beforeShellExecution / beforeMCPExecution / afterFileEdit / stop hard guard (installed)
 ├── scripts/                # Pack-side scripts
 │   ├── onepress-gate.sh    # Gates 0/0.5/2/4/5/6/7 AUTO + MANUAL 1/3/8 (installed)
 │   ├── onepress-plan-lint.sh  # plan + design + tasks structural lint (installed)
@@ -474,13 +478,16 @@ onePress/                    # release pack root (generated from studio/pack/)
 │   ├── onepress-otest.mjs / .sh / .ps1  # Otest pipeline entry (installed)
 │   ├── gen-carrier-assets.mjs  # carrier projection generator (installed)
 │   ├── onepress-ui-lint.mjs  # UI token + static a11y lint (installed)
+│   ├── onepress-hook-guard.mjs  # four-carrier hard guard, exit 2 on hard red lines (installed)
+│   ├── onepress-skill-lint.mjs  # SKILL.md size lint (<20000 bytes, <500 lines) (installed)
 │   ├── onepress-skills-prune.sh / .ps1  # pre-install skill prune (installed)
 │   ├── sandbox-preflight.spec.ts  # L1 pre-flight (installed, optional deps)
 │   └── onepress-registry-append.sh  # Append a component row (shipped, run manually)
+├── .onepress/config.json   # unified runtime config, schemaVersion 2.6.0 (installed)
 └── openspec-schema/onepress-v26/   # Schema installed into target repos (16 files, incl. templates/ui-spec.md + review.md + review-ledger.md + review-rubric.md + verification.md + code-reviewer.md)
 ```
 
-> Tooling logical items count **23** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written; `onepress-postdeploy.sh` is the post-deploy verification entry (`run` / `register-defect` / `to-openspec` / `doctor`).
+> Tooling logical items count **26** (`.ps1` shares an item with its `.sh`; `onepress-registry-append.sh` is an assistant script; plus `onepress-hook-guard.mjs`, `onepress-skill-lint.mjs`, `.onepress/config.json`): `manifest.json` → `counts.tooling` is the single source of truth. `onepress-skills-prune.sh` and `onepress-skills-prune.ps1` install alongside the other tooling scripts and run before any asset is written; `onepress-postdeploy.sh` is the post-deploy verification entry (`run` / `register-defect` / `to-openspec` / `doctor`).
 
 > `blueprint/` (iteration blueprints) and `openspec/` (this toolkit's own spec workspace) live in the **studio repo**, never in this release pack. The release pack is generated from `studio/pack/`.
 

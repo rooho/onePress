@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "node scripts/onepress-hook-guard.mjs cursor",
+        "failClosed": true
+      }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "node scripts/onepress-hook-guard.mjs cursor",
+        "failClosed": true
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "node scripts/onepress-hook-guard.mjs cursor"
+      }
+    ],
+    "stop": [
+      {
+        "command": "node scripts/onepress-hook-guard.mjs cursor",
+        "loop_limit": 5
+      }
+    ]
+  }
+}

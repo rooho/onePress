@@ -697,6 +697,37 @@ function Confirm-OpenSpecSchema {
     Write-Ok "openspec/config.yaml schema: $current → onepress-v26（保留原换行与其余字段）"
 }
 
+# 缺失才补齐 lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）；已有 lifecycle 一律保持原样。
+function Ensure-LifecycleActions {
+    param([string]$PackRoot, [string]$TargetRoot)
+
+    $cfg = Join-Rel $TargetRoot 'openspec/config.yaml'
+    if (-not (Test-Path -LiteralPath $cfg)) { return }
+    $snippetPath = Join-Rel $PackRoot 'scripts/onepress-lifecycle.yaml'
+    if (-not (Test-Path -LiteralPath $snippetPath)) {
+        Write-Warn 'pack/scripts/onepress-lifecycle.yaml 缺失，跳过 lifecycle 合并'
+        return
+    }
+
+    $text = [System.IO.File]::ReadAllText($cfg, $script:Utf8NoBom)
+    if ($text -match '(?m)^lifecycle:[ \t]*\r?$') {
+        Write-Info 'openspec/config.yaml lifecycle actions ... OK'
+        return
+    }
+    if ($DryRun) {
+        Write-Info 'would merge openspec/config.yaml lifecycle actions (6+1)'
+        return
+    }
+
+    $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $snippet = [System.IO.File]::ReadAllText($snippetPath, $script:Utf8NoBom)
+    $snippet = $snippet -replace "`r`n", "`n"
+    if (-not $text.EndsWith("`n")) { $text += $nl }
+    $merged = $text + $nl + ($snippet -replace "`n", $nl)
+    [System.IO.File]::WriteAllText($cfg, $merged, $script:Utf8NoBom)
+    Write-Ok 'openspec/config.yaml lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）'
+}
+
 function Test-SkillsComplete {
     param([string]$TargetRoot)
 
@@ -1209,6 +1240,17 @@ function Test-Acceptance {
                 Write-Fail "openspec/config.yaml 顶层 rules 缺少：$($missingKeys -join ', ')"
             }
         }
+        if ($configText -notmatch '(?m)^lifecycle:[ \t]*\r?$') {
+            Write-Fail 'openspec/config.yaml 缺少 lifecycle（6 个动作 + 1 个 postdeploy 触发器）'
+        } else {
+            $actionCount = ([regex]::Matches($configText, '(?m)^      title:')).Count
+            $triggerCount = ([regex]::Matches($configText, '(?m)^    - on:')).Count
+            if ($actionCount -ge 6 -and $triggerCount -ge 7) {
+                Write-Ok "openspec/config.yaml lifecycle actions（$actionCount 动作 / $triggerCount 触发器）"
+            } else {
+                Write-Fail "openspec/config.yaml lifecycle 不完整（$actionCount 动作 / $triggerCount 触发器，应为 6 / 7）"
+            }
+        }
     } else {
         Write-Fail 'openspec/config.yaml 缺失（安装器应已创建）'
     }
@@ -1349,6 +1391,7 @@ foreach ($item in $plan) {
 Initialize-UiComponents -TargetRoot $targetRoot
 
 Confirm-OpenSpecSchema -TargetRoot $targetRoot
+Ensure-LifecycleActions -PackRoot $packRoot -TargetRoot $targetRoot
 
 $toolsCsv = (@('qoder', 'opencode', 'trae', 'cursor') | Where-Object { $harnessSet[$_] }) -join ','
 Ensure-Skills -TargetRoot $targetRoot -ToolsCsv $toolsCsv

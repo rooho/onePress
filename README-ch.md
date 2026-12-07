@@ -431,35 +431,39 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 ├── INSTALL_PROMPT.md       # AI 安装入口（五段结构，脚本的等价兜底）
 ├── install.ps1             # Windows 安装器（探测/写入/自检/报告一条命令）
 ├── install.sh              # macOS / Linux 安装器
-├── opencode/               # OpenCode harness 资产（23 文件）
+├── opencode/               # OpenCode harness 资产（24 文件）
 │   ├── opencode.json
 │   ├── agent/ux-architect.md
 │   ├── commands/op-*.md    # 14 个用户入口（/op-<key>）
 │   ├── commands/otest-*.md # 4 个 Otest 入口
 │   ├── commands/openspec-review-change.md
 │   ├── commands/openspec-finish-change.md
+│   ├── plugin/onepress-guard.ts  # 四载体 Hook 适配层（安装）
 │   └── skills/superpowers-tdd/SKILL.md
-├── qoder/                  # Qoder harness 资产（22 文件）
+├── qoder/                  # Qoder harness 资产（23 文件）
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── skills/testing-impl-story/SKILL.md
 │   ├── commands/op-*.md    # 14 个用户入口
 │   ├── commands/otest-*.md # 4 个 Otest 入口
 │   ├── commands/openspec-review-change.md
-│   └── commands/openspec-finish-change.md
-├── trae/                   # Trae harness 资产（21 文件）
+│   ├── commands/openspec-finish-change.md
+│   └── settings.json       # PreToolUse / PostToolUse / Stop 硬护栏（安装）
+├── trae/                   # Trae harness 资产（22 文件）
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── commands/op-*.md    # 14 个用户入口
 │   ├── commands/otest-*.md # 4 个 Otest 入口
 │   ├── commands/openspec-review-change.md
-│   └── commands/openspec-finish-change.md
-├── cursor/                 # Cursor harness 资产（27 文件）
+│   ├── commands/openspec-finish-change.md
+│   └── hooks.json          # PreToolUse / PostToolUse / Stop 硬护栏（安装）
+├── cursor/                 # Cursor harness 资产（28 文件）
 │   ├── skills/onepress-discipline/SKILL.md
 │   ├── skills/onepress-otest/       # SKILL.md + 3 个 references
 │   ├── skills/onepress-ui-shadcn/   # SKILL.md + references/tokens-and-a11y.md
 │   ├── commands/op-*.md    # 14 个用户入口
 │   ├── commands/otest-*.md # 4 个 Otest 入口
 │   ├── commands/openspec-review-change.md
-│   └── commands/openspec-finish-change.md
+│   ├── commands/openspec-finish-change.md
+│   └── hooks.json          # beforeShellExecution / beforeMCPExecution / afterFileEdit / stop 硬护栏（安装）
 ├── scripts/                # 发布包侧脚本
 │   ├── onepress-gate.sh    # 门禁 0/0.5/2/4/5/6/7 AUTO + MANUAL 1/3/8（安装）
 │   ├── onepress-plan-lint.sh  # plan + design + tasks 结构门禁（安装）
@@ -473,13 +477,16 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 │   ├── onepress-otest.mjs / .sh / .ps1  # Otest 管道入口（安装）
 │   ├── gen-carrier-assets.mjs  # 载体投影生成器（安装）
 │   ├── onepress-ui-lint.mjs  # UI Token 与静态无障碍检查（安装）
+│   ├── onepress-hook-guard.mjs  # 四载体统一硬护栏，命中硬红线退出码 2（安装）
+│   ├── onepress-skill-lint.mjs  # SKILL.md 体积红线（<20000 字节、<500 行）（安装）
 │   ├── onepress-skills-prune.sh / .ps1  # 安装前技能清理（安装）
 │   ├── sandbox-preflight.spec.ts  # L1 预检（安装，依赖可选）
 │   └── onepress-registry-append.sh  # 按分区追加组件行（随包分发，手工运行）
+├── .onepress/config.json   # 统一运行时配置 schemaVersion 2.6.0（安装）
 └── openspec-schema/onepress-v26/   # 分发给目标仓库的 schema（16 文件，含 templates/ui-spec.md、review.md、review-ledger.md、review-rubric.md、verification.md 与 code-reviewer.md）
 ```
 
-> tooling 逻辑项计 **23** 项（`.ps1` 与同名 `.sh` 同计一项，`onepress-registry-append.sh` 为辅助脚本）：件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。`onepress-skills-prune.sh` 与 `onepress-skills-prune.ps1` 随其余 tooling 脚本一并安装，并在写入任何资产之前运行；`onepress-postdeploy.sh` 是部署后验证唯一入口（`run` / `register-defect` / `to-openspec` / `doctor`）。
+> tooling 逻辑项计 **26** 项（`.ps1` 与同名 `.sh` 同计一项，`onepress-registry-append.sh` 为辅助脚本；新增 `onepress-hook-guard.mjs`、`onepress-skill-lint.mjs` 与 `.onepress/config.json`）：件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。`onepress-skills-prune.sh` 与 `onepress-skills-prune.ps1` 随其余 tooling 脚本一并安装，并在写入任何资产之前运行；`onepress-postdeploy.sh` 是部署后验证唯一入口（`run` / `register-defect` / `to-openspec` / `doctor`）。
 
 > `blueprint/`（迭代纲领）与 `openspec/`（本方案自己的规范工作区）位于**开发仓**，永不进入发布包；发布包由 `studio/pack/` 生成。
 

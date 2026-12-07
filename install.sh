@@ -708,6 +708,40 @@ CFG_EOF
   info "openspec/config.yaml schema: $current → onepress-v26（保留原换行与其余字段）"
 }
 
+# 缺失才补齐 lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）；已有 lifecycle 一律保持原样。
+ensure_lifecycle_actions() {
+  local target="$1"
+  local cfg="$target/openspec/config.yaml"
+  local snippet="$PACK_ROOT/scripts/onepress-lifecycle.yaml"
+
+  [ -f "$cfg" ] || return 0
+  if [ ! -f "$snippet" ]; then
+    warn 'pack/scripts/onepress-lifecycle.yaml 缺失，跳过 lifecycle 合并'
+    return 0
+  fi
+  if tr -d '\r' < "$cfg" | grep -qE '^lifecycle:[[:space:]]*$'; then
+    info 'openspec/config.yaml lifecycle actions ... OK'
+    return 0
+  fi
+
+  if [ "$DRY_RUN" = 1 ]; then
+    info 'would merge openspec/config.yaml lifecycle actions (6+1)'
+    return 0
+  fi
+
+  local style tmp
+  style="$(detect_eol "$cfg")"
+  tmp="$cfg.ops-tmp"
+  {
+    cat "$cfg"
+    printf '\n'
+    cat "$snippet"
+  } > "$tmp"
+  mv -f "$tmp" "$cfg"
+  normalize_eol "$cfg" "$style"
+  ok 'openspec/config.yaml lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）'
+}
+
 # OpenSpec CLI 版本门控：主版本 >= 2 才允许安装
 check_openspec_version() {
   local out major
@@ -1163,6 +1197,18 @@ run_acceptance() {
     else
       bad 'openspec/config.yaml 缺少顶层 rules（规则不会按工件注入；请重装或按当前模板重建 rules）'
     fi
+    if tr -d '\r' < "$target/openspec/config.yaml" | grep -qE '^lifecycle:'; then
+      local actions triggers
+      actions="$(tr -d '\r' < "$target/openspec/config.yaml" | grep -cE '^      title:' || true)"
+      triggers="$(tr -d '\r' < "$target/openspec/config.yaml" | grep -cE '^    - on:' || true)"
+      if [ "$actions" -ge 6 ] && [ "$triggers" -ge 7 ]; then
+        info "openspec/config.yaml lifecycle actions（$actions 动作 / $triggers 触发器）... OK"
+      else
+        bad "openspec/config.yaml lifecycle 不完整（$actions 动作 / $triggers 触发器，应为 6 / 7）"
+      fi
+    else
+      bad 'openspec/config.yaml 缺少 lifecycle（6 个动作 + 1 个 postdeploy 触发器）'
+    fi
   else
     bad 'openspec/config.yaml 缺失（安装器应已创建）'
   fi
@@ -1312,6 +1358,7 @@ done < <(plan_pairs pre)
 init_ui_components "$TARGET_ROOT"
 
 confirm_openspec_schema "$TARGET_ROOT"
+ensure_lifecycle_actions "$TARGET_ROOT"
 
 TOOLS_CSV=""
 [ "$USE_QODER" = 1 ] && TOOLS_CSV="${TOOLS_CSV:+$TOOLS_CSV,}qoder"

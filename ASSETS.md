@@ -36,6 +36,9 @@
 | `scripts/onepress-telemetry.sh` | tooling | 安装到目标仓库 `scripts/`（本地 JSONL 遥测：信封 / 四级关闭 / `report` / `spool`） |
 | `scripts/onepress-telemetry.ps1` | tooling | 安装到目标仓库 `scripts/`（Windows 对等实现：锁冲突 3×30 ms 退避后降级 spool；与 `.sh` 计同一逻辑项） |
 | `scripts/onepress-postdeploy.sh` | tooling | 安装到目标仓库 `scripts/`（legacy 部署后验证入口：`run` / `register-defect` / `to-openspec` / `doctor`；`prod` 默认只读护栏） |
+| `scripts/onepress-hook-guard.mjs` | tooling | 安装到目标仓库 `scripts/`（Cursor / Trae / Qoder / OpenCode 四载体统一硬护栏：五条硬红线命中即退出码 2 阻断） |
+| `scripts/onepress-skill-lint.mjs` | tooling | 安装到目标仓库 `scripts/`（自有技能体积红线：`SKILL.md` < 20,000 字节且 < 500 行） |
+| `.onepress/config.json` | tooling | 安装到目标仓库 `.onepress/config.json`（统一运行时配置 schemaVersion 2.6.0：`runtime` / `uiStack` / `readonlyGuard` / `execution` / `defectBridge`；存在即跳过） |
 | `scripts/onepress-registry-append.sh` | installer | 不安装（归档后补记注册表，供无 `/openspec-archive-change` 的环境使用；仍随发布包分发） |
 | `README-ch.md` / `README.md` | docs | 不安装（仅仓库说明，不写入目标仓库） |
 | `docs/ui-components.md`（注册表模板） | project | 存在即跳过（Protect Local） |
@@ -51,7 +54,7 @@
 - `opencode/**` 仅在 `HARNESS_SET` 含 `opencode` 时写入；`qoder/**` 仅在含 `qoder` 时写入；`trae/**` 仅在含 `trae` 时写入；`cursor/**` 仅在含 `cursor` 时写入；
 - `openspec-schema/**`（16 文件，含 `templates/ui-spec.md`、`templates/review.md`、`templates/review-ledger.md`、`templates/review-rubric.md`、`templates/verification.md` 与 `templates/code-reviewer.md`）、`onePress.lock`、`docs/ui-components.md` 与 harness 无关，始终处理；
 - `scripts/onepress-gate.sh`、`scripts/onepress-plan-lint.sh`、`scripts/onepress-design-lint.sh`、`scripts/onepress-evidence-lint.sh`、`scripts/onepress-review-lint.sh`、`scripts/onepress-skills-prune.sh`、`scripts/onepress-verify.sh`、`scripts/onepress-telemetry.sh`、`scripts/onepress-postdeploy.sh`、`scripts/onepress-ui-lint.mjs` 与 `scripts/sandbox-preflight.spec.ts` 属 tooling 层，始终安装到目标仓库 `scripts/`；其余 `scripts/*` 仅模板包自用；
-- tooling 逻辑项共 **23** 项（`.ps1` 与同名 `.sh` 不重复计数，`onepress-registry-append.sh` 属辅助脚本不计入）；件数唯一真相源为 `manifest.json` 的 `counts.tooling`，`dev/scripts/verify-manifest.sh` 校验文档与本表是否漂移；
+- tooling 逻辑项共 **26** 项（`.ps1` 与同名 `.sh` 不重复计数，`onepress-registry-append.sh` 属辅助脚本不计入；新增 `onepress-hook-guard.mjs`、`onepress-skill-lint.mjs` 与 `.onepress/config.json`）；件数唯一真相源为 `manifest.json` 的 `counts.tooling`，`dev/scripts/verify-manifest.sh` 校验文档与本表是否漂移；
 - `docs/design-system/projectbaseline/MASTER.md` 属项目级，存在即跳过（Protect Local）。
 - `.agents/skills/openspec-*`（12 个）由 OpenSpec CLI 生成并归其所有；安装器仅在 `SKILL.md` 的 frontmatter 后插入一行 `onepress-discipline` 引用，不纳入 `onePress.lock` 的 `files`。
 - 发布包 `VERSION` = `2.6.0`（`/op-*` 扁平入口、安装计划派生与可选增强层开关；要求 OpenSpec >= 2.0.0）；1.x 环境请使用 onePress v1.1.0。

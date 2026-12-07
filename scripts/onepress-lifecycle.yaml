@@ -1,0 +1,63 @@
+lifecycle:
+  actions:
+    overlap-check:
+      title: Check active overlapping changes
+      instructions: |
+        Run `openspec list --json` and inspect active changes for domain overlap.
+        If another active change touches the same capability, report it and ask whether to proceed or consolidate.
+        If `openspec list` fails or returns empty, continue without blocking.
+    tier-bootstrap:
+      title: Initialize x-tier metadata and UI context
+      instructions: |
+        Ensure `.openspec.yaml` contains valid `x-tier` (`fast` | `standard` | `strict`), `x-source: human`,
+        and `x-postdeploy-required` (true for runtime/UI changes, false for pure docs/tooling).
+        If the change touches UI components, run `npx shadcn info` (if present in target repo) to record foundation and Tailwind v4 config; skip gracefully if non-UI repo.
+    apply-dispatch:
+      title: Dispatch Superpowers execution mode by x-tier
+      instructions: |
+        Read `.openspec.yaml` `x-tier`:
+        - `fast`: implement directly with TDD in current session, skip worktree and subagent ceremony.
+        - `standard`: run inline TDD implementation, then invoke Superpowers `requesting-code-review` on completion.
+        - `strict`: invoke Superpowers `using-git-worktrees` and `subagent-driven-development` (fresh subagent per task, two-stage review).
+        Do NOT allow `executing-plans` to merge the branch before OpenSpec verify and archive.
+    pre-verify-lint:
+      title: Run deterministic static lints and tests
+      instructions: |
+        Run `node scripts/onepress-skill-lint.mjs` (when skills changed) and `node scripts/onepress-ui-lint.mjs` (when UI files changed),
+        followed by unit/integration tests. Report exact command outputs; never claim pass on skipped checks.
+    archive-gate-check:
+      title: Pre-archive strict validation and Otest preflight
+      instructions: |
+        Verify `openspec validate --all --strict` passes with zero errors and all tasks in `tasks.md` are checked.
+        If `x-postdeploy-required` is true and a local/staging target URL is configured (`OTEST_BASE_URL`), offer to run `/otest-run --readonly`.
+        Never silently skip failing checks.
+    post-archive-regression:
+      title: Trigger domain-targeted Otest regression
+      description: Run read-only Playwright & WCAG 2.2 AA regression for affected spec domains after archive.
+      instructions: |
+        Inspect archived `.openspec.yaml` `x-affected-domains` and `x-postdeploy-required`.
+        If true, propose running `/otest-run --readonly --domains <list>` and updating `x-postdeploy-status`.
+        If OTEST_BASE_URL is unset, record status as `pending` for later local verification and exit cleanly.
+
+  triggers:
+    - on: change.create.before
+      action: overlap-check
+      mode: auto
+    - on: change.create.completed
+      action: tier-bootstrap
+      mode: auto
+    - on: change.apply.before
+      action: apply-dispatch
+      mode: auto
+    - on: change.apply.completed
+      action: pre-verify-lint
+      mode: auto
+    - on: change.archive.before
+      action: archive-gate-check
+      mode: auto
+    - on: change.archive.completed
+      action: post-archive-regression
+      mode: suggest
+    - on: custom.postdeploy
+      action: post-archive-regression
+      mode: auto

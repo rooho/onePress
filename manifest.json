@@ -10,13 +10,13 @@
     "templates": 15
   },
   "counts": {
-    "files": 155,
-    "tooling": 23,
+    "files": 163,
+    "tooling": 26,
     "layers": {
-      "harness": 114,
-      "tooling": 26,
+      "harness": 118,
+      "tooling": 29,
       "installer": 9,
-      "not-installed": 6
+      "not-installed": 7
     }
   },
   "generated": [
@@ -47,7 +47,9 @@
       "verify-otest-ssot.sh",
       "verify-otest-guard.sh",
       "verify-otest-pipeline.sh",
-      "verify-ui-lint.sh"
+      "verify-ui-lint.sh",
+      "verify-hook-guard.sh",
+      "verify-skill-lint.sh"
     ]
   },
   "notes": [
@@ -174,7 +176,11 @@
       "openspec-schema/onepress-v26/templates/tasks.md",
       "openspec-schema/onepress-v26/templates/ui-spec.md",
       "openspec-schema/onepress-v26/templates/verification.md",
-      "openspec-schema/onepress-v26/templates/verify.md"
+      "openspec-schema/onepress-v26/templates/verify.md",
+      "cursor/hooks.json",
+      "opencode/plugin/onepress-guard.ts",
+      "qoder/settings.json",
+      "trae/hooks.json"
     ],
     "tooling": [
       "scripts/onepress-otest.mjs",
@@ -202,7 +208,10 @@
       "scripts/onepress-verify.sh",
       "scripts/sandbox-preflight.spec.ts",
       "scripts/onepress-postdeploy.sh",
-      "scripts/onepress-ui-lint.mjs"
+      "scripts/onepress-ui-lint.mjs",
+      "scripts/onepress-hook-guard.mjs",
+      "scripts/onepress-skill-lint.mjs",
+      ".onepress/config.json"
     ],
     "installer": [
       "ASSETS.md",
@@ -221,7 +230,8 @@
       "shared/commands/otest-triage.md",
       "shared/commands/otest-defect.md",
       "scripts/onepress-registry-append.sh",
-      "qoder/skills/testing-impl-story/SKILL.md"
+      "qoder/skills/testing-impl-story/SKILL.md",
+      "scripts/onepress-lifecycle.yaml"
     ]
   },
   "files": {
@@ -379,6 +389,14 @@
     "trae/commands/openspec-review-change.md": "trae/commands/openspec-review-change.md",
     "trae/skills/onepress-discipline/SKILL.md": "trae/skills/onepress-discipline/SKILL.md",
     "scripts/onepress-postdeploy.sh": "scripts/onepress-postdeploy.sh",
-    "scripts/onepress-ui-lint.mjs": "scripts/onepress-ui-lint.mjs"
+    "scripts/onepress-ui-lint.mjs": "scripts/onepress-ui-lint.mjs",
+    "scripts/onepress-hook-guard.mjs": "scripts/onepress-hook-guard.mjs",
+    "scripts/onepress-skill-lint.mjs": "scripts/onepress-skill-lint.mjs",
+    ".onepress/config.json": ".onepress/config.json",
+    "scripts/onepress-lifecycle.yaml": "scripts/onepress-lifecycle.yaml",
+    "cursor/hooks.json": "cursor/hooks.json",
+    "opencode/plugin/onepress-guard.ts": "opencode/plugin/onepress-guard.ts",
+    "qoder/settings.json": "qoder/settings.json",
+    "trae/hooks.json": "trae/hooks.json"
   }
 }

@@ -1,0 +1,36 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "RunCommand|mcp.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/onepress-hook-guard.mjs trae"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/onepress-hook-guard.mjs trae"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/onepress-hook-guard.mjs trae"
+          }
+        ]
+      }
+    ]
+  }
+}
