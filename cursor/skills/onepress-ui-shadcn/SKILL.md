@@ -2,7 +2,7 @@
 name: onepress-ui-shadcn
 description: Use when designing, implementing, or reviewing UI with Tailwind CSS v4 and shadcn/ui v4, including design tokens, components, registry, and dual-mode accessibility. Triggers include UI component work, token changes, shadcn add/build, and a11y review.
 metadata:
-  onepress-version: "2.6.0"
+  onepress-version: "2.6.1"
 ---
 
 # onePress UI × shadcn

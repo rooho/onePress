@@ -8,15 +8,13 @@
 **Verified at**: `YYYY-MM-DD HH:mm`
 **Iteration**: `<integer; copy from apply.md>`
 **Verifier**: `<who / which agent>`
-**Entry**: `standalone | combined (/op-finish)`
 
 ---
 
-## 0. Evidence Report (verify-report)
+## 0. Evidence Report
 
 - [ ] `verification-evidence.md` exists
-- [ ] `bash scripts/onepress-evidence-lint.sh --change <change-dir>` exits 0
-- [ ] `Critical: 0` and `Important: 0`
+- [ ] Every required command in it exits 0, or is recorded as `SKIP` with a reason
 
 **Report**: `<path>` · **Iteration**: `<n>` · **Validation Level**: `<strict | downgraded (reason)>`
 
@@ -89,7 +87,7 @@ Scenarios in `specs/*.md`:
 
 ## Overall Decision
 
-- [ ] ✅ PASS — ready to proceed via /openspec-continue-change to the finalize artifact, then /openspec-archive-change
+- [ ] ✅ PASS — ready for /openspec-archive-change
 - [ ] ⚠️ PASS WITH WARNINGS — can proceed but note: `<explanation>`
 - [ ] ❌ FAIL — return to the failed artifact, fix, then re-run verify
 
@@ -98,12 +96,9 @@ Scenarios in `specs/*.md`:
 <describe the next action>
 
 > **Convergence loop reminder**:
-> - PASS / PASS_WITH_WARNINGS → `/openspec-continue-change` advances to the finalize
->   artifact, which executes the git-side closeout directly (merges
->   worktree → feature branch, pushes to update existing PR, posts
->   code-reviewer onboarding comment). The skill
->   `superpowers:finishing-a-development-branch` is an escape hatch for
->   non-canonical flows. Then `/openspec-archive-change` once finalize.md exists.
+> - PASS / PASS_WITH_WARNINGS → `/openspec-archive-change` may run. Never
+>   invoke git merge or `superpowers:finishing-a-development-branch` before
+>   archive completes.
 > - FAIL with items fixable by code change → return to the apply artifact
 >   and re-run `/openspec-apply-change`, then re-run `/openspec-verify-change` — this overwrites
 >   both apply.md and verify.md with the next iteration.

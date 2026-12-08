@@ -1,7 +1,7 @@
 ## 0. Immutable Implementation Guardrails
 
 <!-- At least two verifiable guardrails. Use MUST NOT. These are checked
-by scripts/onepress-design-lint.sh and may not be renegotiated during
+by the change's verification evidence and may not be renegotiated during
 implementation. -->
 
 - MUST NOT add a cache, memoization layer, or background prefetch that

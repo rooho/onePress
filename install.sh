@@ -17,7 +17,7 @@
 #   ./install.sh --source "" --repo https://github.com/rooho/onePress.git --ref main
 set -eo pipefail
 
-# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.6.0
+# 发布版本锚点（dev/release-check.sh 校验四处版本一致）：2.6.1
 HARNESS="auto"
 SOURCE=""
 TARGET=""
@@ -31,7 +31,7 @@ RECONCILE_LOCK=0
 UI_UX_PRO_MAX="skip"
 TEMP_ROOT=""
 
-SKILL_REF='> onepress: 执行本技能时 MUST 先加载技能 `onepress-discipline`（Token 纯净度、四态状态机、无障碍基线、破坏性操作防呆铁律）。'
+SKILL_REF='> onepress: 执行本技能时 MUST 先加载技能 `onepress-otest` 与 `onepress-ui-shadcn`（确定性验证、Token 纯净度、四态状态机与无障碍基线）。'
 
 SKILL_SLUGS="apply-change archive-change bulk-archive-change continue-change explore ff-change new-change onboard propose sync-specs update-change verify-change"
 
@@ -127,10 +127,9 @@ test_pack_root() {
   local path="$1"
   [ -n "$path" ] || return 1
   [ -f "$path/VERSION" ] || return 1
+  [ -f "$path/install-plan.tsv" ] || return 1
   [ -f "$path/opencode/opencode.json" ] || return 1
-  [ -f "$path/qoder/skills/onepress-discipline/SKILL.md" ] || return 1
-  [ -f "$path/trae/skills/onepress-discipline/SKILL.md" ] || return 1
-  [ -f "$path/cursor/skills/onepress-discipline/SKILL.md" ] || return 1
+  [ -f "$path/cursor/skills/onepress-otest/SKILL.md" ] || return 1
   [ -f "$path/openspec-schema/onepress-v26/schema.yaml" ] || return 1
   return 0
 }
@@ -369,7 +368,7 @@ mount_skill_reference() {
     found=$((found + 1))
     local rel="${file#"$target"/}"
 
-    if grep -q 'onepress-discipline' "$file" 2>/dev/null; then
+    if grep -q 'onepress-otest' "$file" 2>/dev/null; then
       skipped=$((skipped + 1))
       skip "$rel（已含技能引用）"
       continue
@@ -605,9 +604,6 @@ ensure_rule_keys() {
   ensure_rule_key "$cfg" specs "每条需求 MUST 使用 RFC 2119 关键词（SHALL/MUST/SHOULD/MAY）"
   ensure_rule_key "$cfg" design "必须包含至少一条 ADR（Context / Decision / Alternatives considered / Rationale / Consequences）"
   ensure_rule_key "$cfg" tasks "每个任务 MUST 为 2–5 分钟认知粒度"
-  ensure_rule_key "$cfg" plan "每个 Task MUST 包含 Files / Interfaces / TDD 步骤 / Run 与 Expected"
-  ensure_rule_key "$cfg" apply "TDD 铁律：没有先失败的测试，绝不编写生产代码"
-  ensure_rule_key "$cfg" verify-report "必须执行一次冷上下文代码盲审，Critical 与 Important 必须为 0"
 }
 
 confirm_openspec_schema() {
@@ -645,17 +641,6 @@ rules:
     - 每个任务 MUST 用反引号标注精确文件路径与验证命令
     - 含逻辑修改的任务 MUST 内嵌 RED / GREEN / REFACTOR 勾选
     - "文档/配置任务 MUST 写 TDD: N/A (<reason>)"
-  plan:
-    - 每个 Task MUST 包含 Files / Interfaces / TDD 步骤 / Run 与 Expected
-    - 写完后 MUST 运行 scripts/onepress-plan-lint.sh 并修复所有 FAIL
-  apply:
-    - TDD 铁律：没有先失败的测试，绝不编写生产代码
-    - 根因调试铁律：连续两次修复无效必须停止补丁并按四阶段溯源
-    - 每个任务完成后 MUST 在 apply.md 粘贴真实命令输出与退出码
-  verify-report:
-    - 必须在终端重新运行测试/构建/lint/UI 门禁，禁止复用历史结果
-    - 必须执行一次冷上下文代码盲审，Critical 与 Important 必须为 0
-    - 必须运行 scripts/onepress-evidence-lint.sh 并修复所有 FAIL
 CFG_EOF
     ok 'openspec/config.yaml（新建，schema=onepress-v26）'
     return 0
@@ -706,40 +691,6 @@ CFG_EOF
   ' "$cfg" > "$tmp"
   mv -f "$tmp" "$cfg"
   info "openspec/config.yaml schema: $current → onepress-v26（保留原换行与其余字段）"
-}
-
-# 缺失才补齐 lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）；已有 lifecycle 一律保持原样。
-ensure_lifecycle_actions() {
-  local target="$1"
-  local cfg="$target/openspec/config.yaml"
-  local snippet="$PACK_ROOT/scripts/onepress-lifecycle.yaml"
-
-  [ -f "$cfg" ] || return 0
-  if [ ! -f "$snippet" ]; then
-    warn 'pack/scripts/onepress-lifecycle.yaml 缺失，跳过 lifecycle 合并'
-    return 0
-  fi
-  if tr -d '\r' < "$cfg" | grep -qE '^lifecycle:[[:space:]]*$'; then
-    info 'openspec/config.yaml lifecycle actions ... OK'
-    return 0
-  fi
-
-  if [ "$DRY_RUN" = 1 ]; then
-    info 'would merge openspec/config.yaml lifecycle actions (6+1)'
-    return 0
-  fi
-
-  local style tmp
-  style="$(detect_eol "$cfg")"
-  tmp="$cfg.ops-tmp"
-  {
-    cat "$cfg"
-    printf '\n'
-    cat "$snippet"
-  } > "$tmp"
-  mv -f "$tmp" "$cfg"
-  normalize_eol "$cfg" "$style"
-  ok 'openspec/config.yaml lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）'
 }
 
 # OpenSpec CLI 版本门控：主版本 >= 2 才允许安装
@@ -985,7 +936,7 @@ accept_skill_harness() {
   local harness_dir="$3"
   local tool="$4"
   local files="$5"
-  local rel dst_rel kw
+  local rel dst_rel
 
   for rel in $files; do
     dst_rel="$harness_dir/${rel#$tool/}"
@@ -996,14 +947,6 @@ accept_skill_harness() {
     [ -f "$target/$dst_rel" ] || bad "缺失目标文件：$dst_rel"
     cmp -s "$pack/$rel" "$target/$dst_rel" || bad "内容不一致：$dst_rel"
   done
-
-  if [ -f "$target/$harness_dir/skills/onepress-discipline/SKILL.md" ]; then
-    grep -q "onepress-version: \"$VERSION\"" "$target/$harness_dir/skills/onepress-discipline/SKILL.md" \
-      || bad "$harness_dir/skills/onepress-discipline/SKILL.md 缺少 onepress-version: \"$VERSION\""
-    for kw in ui-spec.md ui_change sandbox-preview 44×44 prefers-reduced-motion 四态 无障碍 防呆 RED GREEN REFACTOR verification-evidence Root-Cause Critical; do
-      grep -q "$kw" "$target/$harness_dir/skills/onepress-discipline/SKILL.md" || bad "$harness_dir/skills/onepress-discipline/SKILL.md 缺少铁律关键词：$kw"
-    done
-  fi
 }
 
 # 验收 .agents/skills 挂载面（四 harness 共享）
@@ -1017,7 +960,7 @@ accept_skills_mount() {
       bad "缺失技能文件：$rel"
       continue
     fi
-    grep -q 'onepress-discipline' "$target/$rel" || bad "未挂载技能引用：$rel"
+    grep -q 'onepress-otest' "$target/$rel" || bad "未挂载技能引用：$rel"
     count=$((count + 1))
   done
 
@@ -1065,35 +1008,9 @@ run_acceptance() {
     count="$(find "$target/openspec/schemas/onepress-v26" -type f | wc -l | tr -d ' ')"
   fi
   if [ "$count" = "$expected" ]; then
-    info "openspec/schemas/onepress-v26 共 $expected 文件（含 ui-spec.md / review.md / review-rubric.md / verification.md / code-reviewer.md）... OK"
+    info "openspec/schemas/onepress-v26 共 $expected 文件 ... OK"
   else
     bad "openspec/schemas/onepress-v26 文件数应为 $expected，实际 $count"
-  fi
-
-  if [ -f "$target/openspec/schemas/onepress-v26/schema.yaml" ]; then
-    local fb_count
-    fb_count="$(grep -c 'SKILL FALLBACK' "$target/openspec/schemas/onepress-v26/schema.yaml" 2>/dev/null || true)"
-    if [ "${fb_count:-0}" -ge 4 ]; then
-      info "schema.yaml 技能兜底：$fb_count 处 SKILL FALLBACK ... OK"
-    else
-      bad "schema.yaml 只有 ${fb_count:-0} 处 SKILL FALLBACK（brainstorm/plan/apply/finalize 应各 1 处）"
-    fi
-    grep -q 'onepress-plan-lint.sh' "$target/openspec/schemas/onepress-v26/schema.yaml" \
-      || bad 'schema.yaml plan 指令未引用 onepress-plan-lint.sh'
-    grep -q 'Execution: OpenSpec apply' "$target/openspec/schemas/onepress-v26/schema.yaml" \
-      || bad 'schema.yaml plan 指令缺少 Execution: OpenSpec apply 适配'
-  fi
-
-  local plan_template="$target/openspec/schemas/onepress-v26/templates/plan.md"
-  if [ -f "$plan_template" ]; then
-    local plan_ok=1 kw
-    for kw in '**Spec:**' '## Global Constraints' '## Review Focus' '## Evidence Map' '## File Structure' '**Files:**' '**Interfaces:**' '## Self-Review'; do
-      if ! grep -qF "$kw" "$plan_template"; then
-        bad "plan.md 模板缺少 $kw"
-        plan_ok=0
-      fi
-    done
-    [ "$plan_ok" = 1 ] && info 'plan.md 模板结构完整（Spec/Constraints/Review Focus/Evidence Map/File Structure/Files/Interfaces/Self-Review）... OK'
   fi
 
   local src_rel dst_rel rel
@@ -1112,9 +1029,8 @@ run_acceptance() {
   fi
 
   # 技能 frontmatter 必须携带与包版本一致的 metadata.onepress-version。
-  if [ "$USE_OPENCODE" = 1 ] && [ -f "$target/.opencode/skills/superpowers-tdd/SKILL.md" ]; then
-    grep -q "onepress-version: \"$version\"" "$target/.opencode/skills/superpowers-tdd/SKILL.md" \
-      || bad ".opencode/skills/superpowers-tdd/SKILL.md 缺少 onepress-version: \"$version\""
+  if [ "$USE_OPENCODE" = 1 ] && [ -f "$target/.opencode/agent/ux-architect.md" ]; then
+    [ -s "$target/.opencode/agent/ux-architect.md" ] || bad '.opencode/agent/ux-architect.md 为空'
   fi
 
   if [ "$USE_QODER$USE_OPENCODE$USE_TRAE$USE_CURSOR" != "0000" ]; then
@@ -1155,59 +1071,24 @@ run_acceptance() {
     cmp -s "$pack/$src_rel" "$target/$dst_rel" || bad "内容不一致：$dst_rel"
   done < <(plan_pairs all)
 
-  if [ -f "$target/scripts/onepress-plan-lint.sh" ]; then
-    bash -n "$target/scripts/onepress-plan-lint.sh" || bad 'onepress-plan-lint.sh 语法错误'
-  fi
-  if [ -f "$target/scripts/onepress-evidence-lint.sh" ]; then
-    bash -n "$target/scripts/onepress-evidence-lint.sh" || bad 'onepress-evidence-lint.sh 语法错误'
-  fi
-  if [ -f "$target/scripts/onepress-review-lint.sh" ]; then
-    bash -n "$target/scripts/onepress-review-lint.sh" || bad 'onepress-review-lint.sh 语法错误'
-  fi
-  if [ -f "$target/scripts/onepress-verify.sh" ]; then
-    bash -n "$target/scripts/onepress-verify.sh" || bad 'onepress-verify.sh 语法错误'
-  fi
-  if grep -q 'id: verify-report' "$target/openspec/schemas/onepress-v26/schema.yaml" 2>/dev/null; then
-    info 'schema.yaml verify-report 工件 ... OK'
-  else
-    bad 'schema.yaml 缺少 verify-report 工件'
-  fi
-  if grep -q 'id: review' "$target/openspec/schemas/onepress-v26/schema.yaml" 2>/dev/null; then
-    bad 'schema.yaml 仍含已退役的 review 工件'
-  else
-    info 'schema.yaml review 工件已退役 ... OK'
-  fi
-
   if [ -f "$target/openspec/config.yaml" ]; then
     if tr -d '\r' < "$target/openspec/config.yaml" | grep -qE '^schema:[[:space:]]*onepress-v26[[:space:]]*$'; then
       info 'openspec/config.yaml schema=onepress-v26 ... OK'
     else
-      bad 'openspec/config.yaml 的 schema 不是 onepress-v26（工件序列 brainstorm→…→plan→apply→verify-report→verify→finalize 不可用）'
+      bad 'openspec/config.yaml 的 schema 不是 onepress-v26（工件序列 proposal→design→specs→tasks→apply→verify 不可用）'
     fi
     if tr -d '\r' < "$target/openspec/config.yaml" | grep -qE '^rules:'; then
       local missing="" rule_key
-      for rule_key in proposal specs design tasks plan apply verify-report; do
+      for rule_key in proposal specs design tasks; do
         tr -d '\r' < "$target/openspec/config.yaml" | grep -qE "^  ${rule_key}:[[:space:]]*$" || missing="$missing $rule_key"
       done
       if [ -z "$missing" ]; then
-        info 'openspec/config.yaml 顶层 rules 七键齐全 ... OK'
+        info 'openspec/config.yaml 顶层 rules 四键齐全 ... OK'
       else
         bad "openspec/config.yaml 顶层 rules 缺少：$missing"
       fi
     else
       bad 'openspec/config.yaml 缺少顶层 rules（规则不会按工件注入；请重装或按当前模板重建 rules）'
-    fi
-    if tr -d '\r' < "$target/openspec/config.yaml" | grep -qE '^lifecycle:'; then
-      local actions triggers
-      actions="$(tr -d '\r' < "$target/openspec/config.yaml" | grep -cE '^      title:' || true)"
-      triggers="$(tr -d '\r' < "$target/openspec/config.yaml" | grep -cE '^    - on:' || true)"
-      if [ "$actions" -ge 6 ] && [ "$triggers" -ge 7 ]; then
-        info "openspec/config.yaml lifecycle actions（$actions 动作 / $triggers 触发器）... OK"
-      else
-        bad "openspec/config.yaml lifecycle 不完整（$actions 动作 / $triggers 触发器，应为 6 / 7）"
-      fi
-    else
-      bad 'openspec/config.yaml 缺少 lifecycle（6 个动作 + 1 个 postdeploy 触发器）'
     fi
   else
     bad 'openspec/config.yaml 缺失（安装器应已创建）'
@@ -1328,21 +1209,6 @@ fi
 
 step '② 分层安装'
 
-# 清理旧版 onePress 技能与退役路径：必须在任何写入之前，且用包内脚本（目标仓库可能尚无副本）。
-PRUNE_HARNESS=""
-[ "$USE_QODER" = 1 ] && PRUNE_HARNESS="${PRUNE_HARNESS:+$PRUNE_HARNESS,}qoder"
-[ "$USE_OPENCODE" = 1 ] && PRUNE_HARNESS="${PRUNE_HARNESS:+$PRUNE_HARNESS,}opencode"
-[ "$USE_TRAE" = 1 ] && PRUNE_HARNESS="${PRUNE_HARNESS:+$PRUNE_HARNESS,}trae"
-[ "$USE_CURSOR" = 1 ] && PRUNE_HARNESS="${PRUNE_HARNESS:+$PRUNE_HARNESS,}cursor"
-if [ -f "$PACK_ROOT/scripts/onepress-skills-prune.sh" ] && [ -n "$PRUNE_HARNESS" ]; then
-  PRUNE_DRY=""
-  [ "$DRY_RUN" = 1 ] && PRUNE_DRY="--dry-run"
-  # shellcheck disable=SC2086
-  bash "$PACK_ROOT/scripts/onepress-skills-prune.sh" \
-    --root "$TARGET_ROOT" --version "$VERSION" --harness "$PRUNE_HARNESS" $PRUNE_DRY \
-    || warn '技能清理阶段未完成，继续安装'
-fi
-
 build_will_write
 if [ -n "$OLD_VERSION" ]; then
   remove_stale_files "$TARGET_ROOT" "$LOCK"
@@ -1358,7 +1224,6 @@ done < <(plan_pairs pre)
 init_ui_components "$TARGET_ROOT"
 
 confirm_openspec_schema "$TARGET_ROOT"
-ensure_lifecycle_actions "$TARGET_ROOT"
 
 TOOLS_CSV=""
 [ "$USE_QODER" = 1 ] && TOOLS_CSV="${TOOLS_CSV:+$TOOLS_CSV,}qoder"

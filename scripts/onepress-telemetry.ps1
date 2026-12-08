@@ -61,7 +61,7 @@ $AllowedPayloadKeys = @(
   'round', 'passed', 'failed', 'skipped', 'total', 'ok', 'rate'
 )
 
-# 稳定事件目录（M1）：未知事件名必须拒绝。
+# 稳定事件目录：未知事件名必须拒绝。
 $EventCatalog = @(
   'install.start', 'install.finish', 'gate.finish', 'gate.result', 'evidence.finish',
   'verify.finish', 'review.round', 'churn.finish', 'tdd.finish',

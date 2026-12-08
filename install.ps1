@@ -80,7 +80,7 @@ $script:UserProtected = @{}
 $script:MountSkipped = @{}
 $script:TempRoot = $null
 
-$script:SkillRefLine = '> onepress: 执行本技能时 MUST 先加载技能 `onepress-discipline`（Token 纯净度、四态状态机、无障碍基线、破坏性操作防呆铁律）。'
+$script:SkillRefLine = '> onepress: 执行本技能时 MUST 先加载技能 `onepress-otest` 与 `onepress-ui-shadcn`（确定性验证、Token 纯净度、四态状态机与无障碍基线）。'
 
 # OpenSpec 2.0 工作流技能（.agents/skills/openspec-<slug>/SKILL.md）
 $script:SkillSlugs = @(
@@ -169,17 +169,6 @@ rules:
     - 每个任务 MUST 用反引号标注精确文件路径与验证命令
     - 含逻辑修改的任务 MUST 内嵌 RED / GREEN / REFACTOR 勾选
     - "文档/配置任务 MUST 写 TDD: N/A (<reason>)"
-  plan:
-    - 每个 Task MUST 包含 Files / Interfaces / TDD 步骤 / Run 与 Expected
-    - 写完后 MUST 运行 scripts/onepress-plan-lint.sh 并修复所有 FAIL
-  apply:
-    - TDD 铁律：没有先失败的测试，绝不编写生产代码
-    - 根因调试铁律：连续两次修复无效必须停止补丁并按四阶段溯源
-    - 每个任务完成后 MUST 在 apply.md 粘贴真实命令输出与退出码
-  verify-report:
-    - 必须在终端重新运行测试/构建/lint/UI 门禁，禁止复用历史结果
-    - 必须执行一次冷上下文代码盲审，Critical 与 Important 必须为 0
-    - 必须运行 scripts/onepress-evidence-lint.sh 并修复所有 FAIL
 '@
 
 $script:UiComponentsTemplate = @'
@@ -263,7 +252,7 @@ function Convert-ToRel {
 function Test-PackRoot {
     param([string]$Path)
     if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
-    foreach ($rel in @('VERSION', 'opencode/opencode.json', 'qoder/skills/onepress-discipline/SKILL.md', 'trae/skills/onepress-discipline/SKILL.md', 'cursor/skills/onepress-discipline/SKILL.md', 'openspec-schema/onepress-v26/schema.yaml')) {
+    foreach ($rel in @('VERSION', 'install-plan.tsv', 'opencode/opencode.json', 'cursor/skills/onepress-otest/SKILL.md', 'openspec-schema/onepress-v26/schema.yaml')) {
         if (-not (Test-Path -LiteralPath (Join-Rel $Path $rel))) { return $false }
     }
     return $true
@@ -521,7 +510,7 @@ function Mount-SkillReference {
         $head = [System.IO.File]::ReadAllBytes($file.FullName)
         $hasBom = ($head.Length -ge 3 -and $head[0] -eq 0xEF -and $head[1] -eq 0xBB -and $head[2] -eq 0xBF)
 
-        if ($text -match 'onepress-discipline') {
+        if ($text -match 'onepress-otest') {
             $skipped++
             Write-Skip "$rel（已含技能引用）"
             continue
@@ -635,9 +624,6 @@ function Ensure-RuleKeys {
     [void](Ensure-RuleKey -ConfigPath $ConfigPath -Key 'specs' -Rule '每条需求 MUST 使用 RFC 2119 关键词（SHALL/MUST/SHOULD/MAY）')
     [void](Ensure-RuleKey -ConfigPath $ConfigPath -Key 'design' -Rule '必须包含至少一条 ADR（Context / Decision / Alternatives considered / Rationale / Consequences）')
     [void](Ensure-RuleKey -ConfigPath $ConfigPath -Key 'tasks' -Rule '每个任务 MUST 为 2–5 分钟认知粒度')
-    [void](Ensure-RuleKey -ConfigPath $ConfigPath -Key 'plan' -Rule '每个 Task MUST 包含 Files / Interfaces / TDD 步骤 / Run 与 Expected')
-    [void](Ensure-RuleKey -ConfigPath $ConfigPath -Key 'apply' -Rule 'TDD 铁律：没有先失败的测试，绝不编写生产代码')
-    [void](Ensure-RuleKey -ConfigPath $ConfigPath -Key 'verify-report' -Rule '必须执行一次冷上下文代码盲审，Critical 与 Important 必须为 0')
 }
 
 function Confirm-OpenSpecSchema {
@@ -695,37 +681,6 @@ function Confirm-OpenSpecSchema {
     $updated = $text.Remove($match.Index, $match.Length).Insert($match.Index, 'schema: onepress-v26' + $eol)
     [System.IO.File]::WriteAllText($path, $updated, $script:Utf8NoBom)
     Write-Ok "openspec/config.yaml schema: $current → onepress-v26（保留原换行与其余字段）"
-}
-
-# 缺失才补齐 lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）；已有 lifecycle 一律保持原样。
-function Ensure-LifecycleActions {
-    param([string]$PackRoot, [string]$TargetRoot)
-
-    $cfg = Join-Rel $TargetRoot 'openspec/config.yaml'
-    if (-not (Test-Path -LiteralPath $cfg)) { return }
-    $snippetPath = Join-Rel $PackRoot 'scripts/onepress-lifecycle.yaml'
-    if (-not (Test-Path -LiteralPath $snippetPath)) {
-        Write-Warn 'pack/scripts/onepress-lifecycle.yaml 缺失，跳过 lifecycle 合并'
-        return
-    }
-
-    $text = [System.IO.File]::ReadAllText($cfg, $script:Utf8NoBom)
-    if ($text -match '(?m)^lifecycle:[ \t]*\r?$') {
-        Write-Info 'openspec/config.yaml lifecycle actions ... OK'
-        return
-    }
-    if ($DryRun) {
-        Write-Info 'would merge openspec/config.yaml lifecycle actions (6+1)'
-        return
-    }
-
-    $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
-    $snippet = [System.IO.File]::ReadAllText($snippetPath, $script:Utf8NoBom)
-    $snippet = $snippet -replace "`r`n", "`n"
-    if (-not $text.EndsWith("`n")) { $text += $nl }
-    $merged = $text + $nl + ($snippet -replace "`n", $nl)
-    [System.IO.File]::WriteAllText($cfg, $merged, $script:Utf8NoBom)
-    Write-Ok 'openspec/config.yaml lifecycle actions（6 个动作 + 1 个 postdeploy 触发器）'
 }
 
 function Test-SkillsComplete {
@@ -1000,14 +955,11 @@ function Write-LockFile {
 function Test-SkillHarness {
     param([string]$TargetRoot, [string]$HarnessDir, [string]$Version)
 
-    $skill = Join-Rel $TargetRoot "$HarnessDir/skills/onepress-discipline/SKILL.md"
+    $skill = Join-Rel $TargetRoot "$HarnessDir/skills/onepress-otest/SKILL.md"
     if (Test-Path -LiteralPath $skill) {
         $skillText = [System.IO.File]::ReadAllText($skill, $script:Utf8NoBom)
-        if ($skillText -notmatch ('onepress-version:\s*"' + [regex]::Escape($Version) + '"')) {
-            Write-Fail "$HarnessDir/skills/onepress-discipline/SKILL.md 缺少 onepress-version: `"$Version`""
-        }
-        foreach ($rule in @('ui-spec.md', 'ui_change', 'sandbox-preview', '44×44', 'prefers-reduced-motion', '四态', '无障碍', '防呆', 'RED', 'GREEN', 'REFACTOR', 'verification-evidence', 'Root-Cause', 'Critical')) {
-            if ($skillText -notmatch $rule) { Write-Fail "$HarnessDir/skills/onepress-discipline/SKILL.md 缺少铁律关键词：$rule" }
+        if ($skillText -notmatch ('onepress-version:\s*' + [regex]::Escape($Version))) {
+            Write-Fail "$HarnessDir/skills/onepress-otest/SKILL.md 缺少 onepress-version: $Version"
         }
     }
 }
@@ -1021,7 +973,7 @@ function Test-SkillsMount {
         $path = Join-Rel $TargetRoot $rel
         if (-not (Test-Path -LiteralPath $path)) { Write-Fail "缺失技能文件：$rel"; continue }
         $text = [System.IO.File]::ReadAllText($path, $script:Utf8NoBom)
-        if ($text -notmatch 'onepress-discipline') { Write-Fail "未挂载技能引用：$rel" }
+        if ($text -notmatch 'onepress-otest') { Write-Fail "未挂载技能引用：$rel" }
         $count++
     }
     if ($count -eq $script:SkillSlugs.Count) {
@@ -1113,46 +1065,8 @@ function Test-Acceptance {
     }
     $schemaExpected = @(Get-PlanRows -PackRoot $PackRoot -HarnessSet $HarnessSet -Phase 'all' |
         Where-Object { $_.Target -like 'openspec/schemas/onepress-v26/*' }).Count
-    if ($schemaCount -eq $schemaExpected) { Write-Ok "openspec/schemas/onepress-v26 共 $schemaExpected 文件（含 ui-spec.md / review.md / review-rubric.md / verification.md / code-reviewer.md）" }
+    if ($schemaCount -eq $schemaExpected) { Write-Ok "openspec/schemas/onepress-v26 共 $schemaExpected 文件" }
     else { Write-Fail "openspec/schemas/onepress-v26 文件数应为 $schemaExpected，实际 $schemaCount" }
-
-    $schemaYaml = Join-Rel $TargetRoot 'openspec/schemas/onepress-v26/schema.yaml'
-    if (Test-Path -LiteralPath $schemaYaml) {
-        $schemaText = [System.IO.File]::ReadAllText($schemaYaml, $script:Utf8NoBom)
-        $fallbackCount = ([regex]::Matches($schemaText, 'SKILL FALLBACK')).Count
-        if ($fallbackCount -ge 4) {
-            Write-Ok "schema.yaml 技能兜底：$fallbackCount 处 SKILL FALLBACK"
-        } else {
-            Write-Fail "schema.yaml 只有 $fallbackCount 处 SKILL FALLBACK（brainstorm/plan/apply/finalize 应各 1 处）"
-        }
-        if ($schemaText -notmatch 'onepress-plan-lint\.sh') {
-            Write-Fail 'schema.yaml plan 指令未引用 onepress-plan-lint.sh'
-        }
-        if ($schemaText -notmatch 'onepress-evidence-lint\.sh') {
-            Write-Fail 'schema.yaml verify-report 指令未引用 onepress-evidence-lint.sh'
-        }
-        if ($schemaText -notmatch 'id: verify-report') {
-            Write-Fail 'schema.yaml 缺少 verify-report 工件'
-        }
-        if ($schemaText -match 'id: review') {
-            Write-Fail 'schema.yaml 仍含已退役的 review 工件'
-        }
-        if ($schemaText -notmatch 'Execution: OpenSpec apply') {
-            Write-Fail 'schema.yaml plan 指令缺少 Execution: OpenSpec apply 适配'
-        }
-    }
-
-    $planTemplate = Join-Rel $TargetRoot 'openspec/schemas/onepress-v26/templates/plan.md'
-    if (Test-Path -LiteralPath $planTemplate) {
-        $planText = [System.IO.File]::ReadAllText($planTemplate, $script:Utf8NoBom)
-        $planKeywords = @('**Spec:**', '## Global Constraints', '## Review Focus', '## Evidence Map', '## File Structure', '**Files:**', '**Interfaces:**', '## Self-Review')
-        $planMissing = @($planKeywords | Where-Object { $planText -notmatch [regex]::Escape($_) })
-        if ($planMissing.Count -eq 0) {
-            Write-Ok 'plan.md 模板结构完整（Spec/Constraints/Review Focus/Evidence Map/File Structure/Files/Interfaces/Self-Review）'
-        } else {
-            Write-Fail "plan.md 模板缺少：$($planMissing -join ', ')"
-        }
-    }
 
     $plan = Get-PlanRows -PackRoot $PackRoot -HarnessSet $HarnessSet -Phase 'all'
     foreach ($item in $plan) {
@@ -1206,12 +1120,9 @@ function Test-Acceptance {
             try { Get-Content -LiteralPath $json -Raw -Encoding UTF8 | ConvertFrom-Json | Out-Null }
             catch { Write-Fail '.opencode/opencode.json 不是合法 JSON' }
         }
-        $ocSkill = Join-Rel $TargetRoot '.opencode/skills/superpowers-tdd/SKILL.md'
-        if (Test-Path -LiteralPath $ocSkill) {
-            $ocText = [System.IO.File]::ReadAllText($ocSkill, $script:Utf8NoBom)
-            if ($ocText -notmatch ('onepress-version:\s*"' + [regex]::Escape($Version) + '"')) {
-                Write-Fail ".opencode/skills/superpowers-tdd/SKILL.md 缺少 onepress-version: `"$Version`""
-            }
+        $ocAgent = Join-Rel $TargetRoot '.opencode/agent/ux-architect.md'
+        if ((Test-Path -LiteralPath $ocAgent) -and (Get-Item -LiteralPath $ocAgent).Length -eq 0) {
+            Write-Fail '.opencode/agent/ux-architect.md 为空'
         }
     }
 
@@ -1223,7 +1134,7 @@ function Test-Acceptance {
     if (Test-Path -LiteralPath $configPath) {
         $configText = [System.IO.File]::ReadAllText($configPath, $script:Utf8NoBom)
         if ($configText -notmatch '(?m)^\uFEFF?schema:[ \t]*onepress-v26[ \t]*\r?$') {
-            Write-Fail 'openspec/config.yaml 的 schema 不是 onepress-v26（工件序列 brainstorm→…→plan→apply→verify-report→verify→finalize 不可用）'
+            Write-Fail 'openspec/config.yaml 的 schema 不是 onepress-v26（工件序列 proposal→design→specs→tasks→apply→verify 不可用）'
         } else {
             Write-Ok 'openspec/config.yaml schema=onepress-v26'
         }
@@ -1231,24 +1142,13 @@ function Test-Acceptance {
             Write-Fail 'openspec/config.yaml 缺少顶层 rules（规则不会按工件注入）'
         } else {
             $missingKeys = @()
-            foreach ($key in @('proposal', 'specs', 'design', 'tasks', 'plan', 'apply', 'verify-report')) {
+            foreach ($key in @('proposal', 'specs', 'design', 'tasks')) {
                 if ($configText -notmatch "(?m)^  $([regex]::Escape($key)):[ \t]*\r?$") { $missingKeys += $key }
             }
             if ($missingKeys.Count -eq 0) {
-                Write-Ok 'openspec/config.yaml 顶层 rules 七键齐全'
+                Write-Ok 'openspec/config.yaml 顶层 rules 四键齐全'
             } else {
                 Write-Fail "openspec/config.yaml 顶层 rules 缺少：$($missingKeys -join ', ')"
-            }
-        }
-        if ($configText -notmatch '(?m)^lifecycle:[ \t]*\r?$') {
-            Write-Fail 'openspec/config.yaml 缺少 lifecycle（6 个动作 + 1 个 postdeploy 触发器）'
-        } else {
-            $actionCount = ([regex]::Matches($configText, '(?m)^      title:')).Count
-            $triggerCount = ([regex]::Matches($configText, '(?m)^    - on:')).Count
-            if ($actionCount -ge 6 -and $triggerCount -ge 7) {
-                Write-Ok "openspec/config.yaml lifecycle actions（$actionCount 动作 / $triggerCount 触发器）"
-            } else {
-                Write-Fail "openspec/config.yaml lifecycle 不完整（$actionCount 动作 / $triggerCount 触发器，应为 6 / 7）"
             }
         }
     } else {
@@ -1349,29 +1249,6 @@ if ($gitStatus.modified.Count -gt 0) {
 
 Write-Step '② 分层安装'
 
-# 清理旧版 onePress 技能与退役路径：必须在任何写入之前，且用包内脚本（目标仓库可能尚无副本）。
-$pruneHarnesses = @()
-foreach ($h in @('qoder', 'opencode', 'trae', 'cursor')) {
-    if ($harnessSet.$h) { $pruneHarnesses += $h }
-}
-$pruneScript = Join-Path $packRoot 'scripts/onepress-skills-prune.ps1'
-if ((Test-Path -LiteralPath $pruneScript) -and $pruneHarnesses.Count -gt 0) {
-    $pruneArgs = @('-NoProfile', '-File', $pruneScript,
-        '-Root', $targetRoot, '-Version', $version,
-        '-Harness', ($pruneHarnesses -join ','))
-    if ($DryRun) { $pruneArgs += '-DryRun' }
-    # 用当前宿主执行，兼容仅有 Windows PowerShell 5.1 的机器（不硬依赖 pwsh）。
-    $hostExe = (Get-Process -Id $PID).Path
-    if (-not $hostExe) { $hostExe = 'pwsh' }
-    try {
-        & $hostExe @pruneArgs
-        if ($LASTEXITCODE -ne 0) { Write-Warn '技能清理阶段未完成，继续安装' }
-    }
-    catch {
-        Write-Warn "技能清理阶段未能执行：$($_.Exception.Message)"
-    }
-}
-
 $plan = Get-PlanRows -PackRoot $packRoot -HarnessSet $harnessSet -Phase 'pre'
 $willWrite = @{}
 foreach ($item in $plan) { $willWrite[$item.Target] = $true }
@@ -1391,7 +1268,6 @@ foreach ($item in $plan) {
 Initialize-UiComponents -TargetRoot $targetRoot
 
 Confirm-OpenSpecSchema -TargetRoot $targetRoot
-Ensure-LifecycleActions -PackRoot $packRoot -TargetRoot $targetRoot
 
 $toolsCsv = (@('qoder', 'opencode', 'trae', 'cursor') | Where-Object { $harnessSet[$_] }) -join ','
 Ensure-Skills -TargetRoot $targetRoot -ToolsCsv $toolsCsv

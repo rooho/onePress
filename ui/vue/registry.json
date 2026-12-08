@@ -1,0 +1,18 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry.json",
+  "name": "onepress-vue-sample",
+  "homepage": "https://github.com/rooho/onePress",
+  "items": [
+    {
+      "name": "status-card",
+      "type": "registry:ui",
+      "description": "Idle / Loading / Empty / Error card with Reka UI-compatible semantics and Tailwind tokens.",
+      "files": [
+        {
+          "path": "src/components/StatusCard.vue",
+          "type": "registry:ui"
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// onePress 五载体统一硬护栏：OpenCode 适配层（零依赖，调用 onepress-hook-guard.mjs）。
+// onePress 四载体统一硬护栏：OpenCode 适配层（零依赖，调用 onepress-hook-guard.mjs）。
 import { spawnSync } from 'node:child_process';
 
 const GUARD = 'scripts/onepress-hook-guard.mjs';

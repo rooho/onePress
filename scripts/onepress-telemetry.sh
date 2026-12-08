@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# onepress-telemetry.sh — onePress 本地遥测（M1 基线）
+# onepress-telemetry.sh — onePress 本地遥测（轻量 live 指标）
 #
 #   bash scripts/onepress-telemetry.sh <subcommand> [args]
 #
 # 子命令：
 #   emit <event> [--status <s>] [--step <name>] [--change <name>] [--payload <json>] [--no-telemetry]
 #   step <start|finish> <name> [--status <s>] [--change <name>]
-#   report [--format md|json] [--since <date>] [--live-only]
+#   report [--format md|json] [--since <date>]
 #   show [--last <n>]
 #   prune [--keep 12m]
 #   status
@@ -30,9 +30,9 @@ VERSION_LIMIT=32
 # change 契约：^[a-z0-9][a-z0-9-]{0,95}$（kebab-case，最长 96 字符）。
 CHANGE_LIMIT=96
 SUBCOMMANDS="emit step report show prune status export"
-# 稳定事件目录（M1）：未知事件名必须拒绝，避免指标被脏名字污染。
+# 稳定事件目录：未知事件名必须拒绝，避免指标被脏名字污染。
 EVENT_CATALOG="install.start install.finish gate.finish gate.result evidence.finish verify.finish review.round churn.finish tdd.finish finalize.finish archive.finish step.start step.finish"
-# 信封固定来源标记；历史事件缺该键时读取端归为 legacy。
+# 信封固定来源标记。
 SOURCE_JSON=',"source":"live"'
 
 # payload 白名单：只允许元数据类标量字段。
@@ -82,7 +82,7 @@ Usage:
   bash scripts/onepress-telemetry.sh emit <event> [--status <s>] [--step <name>]
        [--change <name>] [--payload <json>] [--duration-ms <n>] [--no-telemetry]
   bash scripts/onepress-telemetry.sh step <start|finish> <name> [--status <s>] [--change <name>]
-  bash scripts/onepress-telemetry.sh report [--format md|json] [--since <date>] [--live-only]
+  bash scripts/onepress-telemetry.sh report [--format md|json] [--since <date>]
   bash scripts/onepress-telemetry.sh show [--last <n>]
   bash scripts/onepress-telemetry.sh prune [--keep 12m]
   bash scripts/onepress-telemetry.sh status
@@ -956,8 +956,7 @@ report_events() {
       }'
 }
 
-# report_metrics —— 从 stdin 事件行聚合 M1 指标，每行输出「键 值」。
-# 只喂 live 子集；legacy 与 replay 永不进入分母。
+# report_metrics —— 从 stdin 的 live 事件行聚合轻量指标，每行输出「键 值」。
 report_metrics() {
   awk '
     function pct(k, n) {
@@ -1000,122 +999,18 @@ report_metrics() {
 # count_lines —— 统计 stdin 行数（空输入为 0）。
 count_lines() { awk 'END { print NR + 0 }'; }
 
-# report_live_lines / report_legacy_lines <since> —— 按 source 分流。
+# report_live_lines <since> —— 只保留带 live 来源标记的事件行。
 report_live_lines() { report_events "$1" | grep -F '"source":"live"' || true; }
-report_legacy_lines() { report_events "$1" | grep -v -F '"source":"live"' || true; }
-
-# report_surface —— 从 stdin 的 live 事件行聚合 M2 指标。
-report_surface() {
-  awk '
-    {
-      if ($0 !~ /"source":"live"/) next
-      ev = ""
-      if (match($0, /"event":"[^"]*"/)) ev = substr($0, RSTART + 9, RLENGTH - 10)
-      if (ev == "review.round" && match($0, /"round":[0-9]+/)) {
-        r = substr($0, RSTART + 8, RLENGTH - 8) + 0
-        if (!has_round || r > max_round) max_round = r
-        has_round = 1
-      }
-      if (ev == "churn.finish") {
-        cf = 0; ct = 0
-        if (match($0, /"failed":[0-9]+/)) cf = substr($0, RSTART + 9, RLENGTH - 9) + 0
-        if (match($0, /"total":[0-9]+/)) ct = substr($0, RSTART + 8, RLENGTH - 8) + 0
-        if (ct > 0) { churn_total += ct; churn_failed += cf }
-      }
-      if (ev == "tdd.finish") {
-        if (match($0, /"passed":[0-9]+/)) tpass += substr($0, RSTART + 9, RLENGTH - 9) + 0
-        if (match($0, /"failed":[0-9]+/)) tfail += substr($0, RSTART + 9, RLENGTH - 9) + 0
-      }
-    }
-    END {
-      if (has_round) printf "review_rounds %d\n", max_round
-      else printf "review_rounds null\n"
-      if (churn_total > 0) printf "churn_rate %.1f\n", churn_failed * 100 / churn_total
-      else printf "churn_rate null\n"
-      if (tpass + tfail > 0) printf "tdd_coverage %.1f\n", tpass * 100 / (tpass + tfail)
-      else printf "tdd_coverage null\n"
-    }'
-}
-
-# replay_tier_zero —— live-only 时的分层零值（0 / null），供文本协议消费。
-replay_tier_zero() {
-  printf 'replay_tier_fast_changes 0\nreplay_tier_fast_ok 0\nreplay_tier_fast_token_in_total 0\nreplay_tier_fast_token_in_mean null\n'
-  printf 'replay_tier_standard_changes 0\nreplay_tier_standard_ok 0\nreplay_tier_standard_token_in_total 0\nreplay_tier_standard_token_in_mean null\n'
-  printf 'replay_tier_strict_changes 0\nreplay_tier_strict_ok 0\nreplay_tier_strict_token_in_total 0\nreplay_tier_strict_token_in_mean null\n'
-  printf 'replay_tier_coverage 0.0000\nreplay_unclassified 0\n'
-}
-
-# report_replay <live-only|full> —— 只读回放基线；缺失或损坏按 available=false 处理。
-# 分层口径：tier_source=default 或 tier 缺失/未知一律计入 unclassified，不进任何桶。
-report_replay() {
-  local mode="$1" f="$TELEMETRY_DIR/replay/replay.jsonl"
-  if [ "$mode" = "live-only" ]; then
-    printf 'replay_available 0\nreplay_reason live-only\nreplay_changes 0\nreplay_ok 0\nreplay_token_in_total 0\nreplay_token_in_mean 0\n'
-    replay_tier_zero
-    return 0
-  fi
-  if [ ! -f "$f" ]; then
-    printf 'replay_available 0\nreplay_reason missing\nreplay_changes 0\nreplay_ok 0\nreplay_token_in_total 0\nreplay_token_in_mean 0\n'
-    return 0
-  fi
-  awk '
-    function tier_line(tier,   mean) {
-      if (num[tier] > 0) mean = int(sum[tier] / num[tier] + 0.5) ""
-      else mean = "null"
-      printf "replay_tier_%s_changes %d\nreplay_tier_%s_ok %d\nreplay_tier_%s_token_in_total %d\nreplay_tier_%s_token_in_mean %s\n", \
-        tier, cnt[tier] + 0, tier, okc[tier] + 0, tier, total[tier] + 0, tier, mean
-    }
-    {
-      if ($0 !~ /"source":"replay"/) next
-      n++
-      is_ok = ($0 ~ /"status":"(ok|pass)"/) ? 1 : 0
-      if (is_ok) ok_total++
-      tok = 0; t = 0
-      if (match($0, /"token_in_est":[0-9]+/)) { t = substr($0, RSTART + 15, RLENGTH - 15) + 0; tok = 1 }
-      tin += t
-      tier = ""; src = ""
-      if (match($0, /"tier_source":"[^"]*"/)) src = substr($0, RSTART + 15, RLENGTH - 16)
-      if (match($0, /"tier":"[^"]*"/)) tier = substr($0, RSTART + 8, RLENGTH - 9)
-      if (src == "metadata" || src == "backfill-2.4.3") cov++
-      if ((tier == "fast" || tier == "standard" || tier == "strict") && src != "" && src != "default") {
-        cnt[tier]++
-        if (tok) total[tier] += t
-        if (is_ok) {
-          okc[tier]++
-          if (tok) { sum[tier] += t; num[tier]++ }
-        }
-      } else {
-        unc++
-      }
-    }
-    END {
-      printf "replay_available 1\nreplay_changes %d\nreplay_ok %d\nreplay_token_in_total %d\n", n + 0, ok_total + 0, tin + 0
-      if (n > 0) printf "replay_token_in_mean %d\n", int(tin / n + 0.5)
-      else printf "replay_token_in_mean 0\n"
-      tier_line("fast"); tier_line("standard"); tier_line("strict")
-      if (n > 0) printf "replay_tier_coverage %.4f\n", int(cov * 10000 / n) / 10000
-      else printf "replay_tier_coverage 0.0000\n"
-      printf "replay_unclassified %d\n", unc + 0
-    }' "$f"
-}
 
 cmd_report() {
   local format="md" since="" key="" val=""
   local r_events=0 r_install=0 r_gate=0 r_evidence=0 r_step=0
   local r_install_rate="null" r_gate_rate="null" r_evidence_rate="null"
   local r_p50="null" r_p90="null" since_json="null"
-  local r_live=0 r_legacy=0 r_replay=0 live_only=0 mode="full"
-  local r_review="null" r_churn="null" r_tdd="null"
-  local rp_available="0" rp_reason="" rp_changes=0 rp_ok=0 rp_total=0 rp_mean=0
-  local rp_cov="0.0000" rp_unc=0
-  local rp_fast_c=0 rp_fast_ok=0 rp_fast_total=0 rp_fast_mean="null"
-  local rp_standard_c=0 rp_standard_ok=0 rp_standard_total=0 rp_standard_mean="null"
-  local rp_strict_c=0 rp_strict_ok=0 rp_strict_total=0 rp_strict_mean="null"
   while [ $# -gt 0 ]; do
     case "$1" in
       --format) need_val report --format "$#" || return 2; format="${2:-}"; shift 2 ;;
       --since)  need_val report --since "$#" || return 2; since="${2:-}"; shift 2 ;;
-      --live-only) live_only=1; shift ;;
       -h|--help) usage; return 0 ;;
       *) printf 'report: unknown option: %s\n' "$1" >&2; return 2 ;;
     esac
@@ -1127,11 +1022,9 @@ cmd_report() {
   if [ -n "$since" ]; then
     since_json="\"$(json_escape "$since")\""
   fi
-  [ "$live_only" = 1 ] && mode="live-only"
   while read -r key val; do
     [ -n "$key" ] || continue
     case "$key" in
-      events)                  r_events="$val" ;;
       install_finish)          r_install="$val" ;;
       gate_finish)             r_gate="$val" ;;
       evidence_finish_round1)  r_evidence="$val" ;;
@@ -1145,57 +1038,8 @@ cmd_report() {
   done <<EOF
 $(report_live_lines "$since" | report_metrics)
 EOF
-  # 顶层 events 保持总数；live 指标只消费 live 子集，legacy 永不进分母。
-  r_events="$(report_events "$since" | count_lines)"
-  r_live="$(report_live_lines "$since" | count_lines)"
-  r_legacy=$((r_events - r_live))
-  while read -r key val; do
-    [ -n "$key" ] || continue
-    case "$key" in
-      review_rounds)    r_review="$val" ;;
-      churn_rate)       r_churn="$val" ;;
-      tdd_coverage)     r_tdd="$val" ;;
-    esac
-  done <<EOF
-$(report_live_lines "$since" | report_surface)
-EOF
-  while read -r key val; do
-    [ -n "$key" ] || continue
-    case "$key" in
-      replay_available)       rp_available="$val" ;;
-      replay_reason)          rp_reason="$val" ;;
-      replay_changes)         rp_changes="$val" ;;
-      replay_ok)              rp_ok="$val" ;;
-      replay_token_in_total)  rp_total="$val" ;;
-      replay_token_in_mean)   rp_mean="$val" ;;
-      replay_tier_coverage)   rp_cov="$val" ;;
-      replay_unclassified)    rp_unc="$val" ;;
-      replay_tier_fast_changes)    rp_fast_c="$val" ;;
-      replay_tier_fast_ok)         rp_fast_ok="$val" ;;
-      replay_tier_fast_token_in_total) rp_fast_total="$val" ;;
-      replay_tier_fast_token_in_mean)  rp_fast_mean="$val" ;;
-      replay_tier_standard_changes)    rp_standard_c="$val" ;;
-      replay_tier_standard_ok)         rp_standard_ok="$val" ;;
-      replay_tier_standard_token_in_total) rp_standard_total="$val" ;;
-      replay_tier_standard_token_in_mean)  rp_standard_mean="$val" ;;
-      replay_tier_strict_changes)    rp_strict_c="$val" ;;
-      replay_tier_strict_ok)         rp_strict_ok="$val" ;;
-      replay_tier_strict_token_in_total) rp_strict_total="$val" ;;
-      replay_tier_strict_token_in_mean)  rp_strict_mean="$val" ;;
-    esac
-  done <<EOF
-$(report_replay "$mode")
-EOF
-  # 主分片里混入的 replay 行归 replay 源，既不进 live 也不进 legacy。
-  local r_replay_main=0
-  r_replay_main="$(report_events "$since" | grep -c -F '"source":"replay"' || true)"
-  [ -n "$r_replay_main" ] || r_replay_main=0
-  r_legacy=$((r_events - r_live - r_replay_main))
-  if [ "$rp_available" = "1" ]; then
-    r_replay=$((rp_changes + r_replay_main))
-  else
-    r_replay="$r_replay_main"
-  fi
+  # 只统计 live 事件；events 与全部指标同源。
+  r_events="$(report_live_lines "$since" | count_lines)"
   # gate.result 按门禁号聚合（spec 要求），未出现的门禁不声明。
   local gate_json="{}" gate_stats="" gid="" gpart="" gsep=""
   gate_stats="$(report_live_lines "$since" | awk '
@@ -1218,15 +1062,6 @@ EOF
     done
     gate_json="$gate_json}"
   fi
-  local replay_json="{\"available\":false}"
-  local tiers_json="{\"fast\":{\"changes\":$rp_fast_c,\"ok\":$rp_fast_ok,\"token_in_total\":$rp_fast_total,\"token_in_mean\":$rp_fast_mean},\"standard\":{\"changes\":$rp_standard_c,\"ok\":$rp_standard_ok,\"token_in_total\":$rp_standard_total,\"token_in_mean\":$rp_standard_mean},\"strict\":{\"changes\":$rp_strict_c,\"ok\":$rp_strict_ok,\"token_in_total\":$rp_strict_total,\"token_in_mean\":$rp_strict_mean}}"
-  if [ "$rp_available" = "1" ]; then
-    replay_json="{\"changes\":$rp_changes,\"ok\":$rp_ok,\"token_in_total\":$rp_total,\"token_in_mean\":$rp_mean,\"tier_coverage\":$rp_cov,\"tiers\":$tiers_json,\"unclassified\":$rp_unc,\"available\":true}"
-  elif [ "$rp_reason" = "live-only" ]; then
-    replay_json="{\"available\":false,\"reason\":\"live-only\",\"tier_coverage\":$rp_cov,\"tiers\":$tiers_json,\"unclassified\":$rp_unc}"
-  elif [ -n "$rp_reason" ]; then
-    replay_json="{\"available\":false,\"reason\":\"$rp_reason\"}"
-  fi
   if [ "$format" = "json" ]; then
     printf '{\n'
     printf '  "events": %s,\n' "$r_events"
@@ -1237,7 +1072,6 @@ EOF
     printf '    "evidence_finish_round1": %s,\n' "$r_evidence"
     printf '    "step_finish": %s\n' "$r_step"
     printf '  },\n'
-    printf '  "sources": {"live": %s, "legacy": %s, "replay": %s},\n' "$r_live" "$r_legacy" "$r_replay"
     printf '  "live_metrics": {\n'
     printf '    "install_success_rate": %s,\n' "$r_install_rate"
     printf '    "gate_failure_rate": %s,\n' "$r_gate_rate"
@@ -1245,13 +1079,7 @@ EOF
     printf '    "step_duration_p50_ms": %s,\n' "$r_p50"
     printf '    "step_duration_p90_ms": %s\n' "$r_p90"
     printf '  },\n'
-    printf '  "m2_metrics": {\n'
-    printf '    "review_rounds": %s,\n' "$r_review"
-    printf '    "churn_rate": %s,\n' "$r_churn"
-    printf '    "tdd_coverage": %s\n' "$r_tdd"
-    printf '  },\n'
-    printf '  "gate_results": %s,\n' "$gate_json"
-    printf '  "replay_baseline": %s\n' "$replay_json"
+    printf '  "gate_results": %s\n' "$gate_json"
     printf '}\n'
   else
     # 未知率输出 null，不伪造 0.0%
@@ -1265,22 +1093,6 @@ EOF
     printf '| 证据首轮通过率 | %s |\n' "$(pct_fmt "$r_evidence_rate")"
     printf '| 步骤耗时 p50 | %s ms |\n' "$r_p50"
     printf '| 步骤耗时 p90 | %s ms |\n' "$r_p90"
-    printf '| 冷审轮次 | %s |\n' "$r_review"
-    printf '| churn | %s |\n' "$r_churn"
-    printf '| TDD 覆盖率 | %s |\n\n' "$r_tdd"
-    printf '## Legacy\n\n'
-    printf -- '- legacy 事件数：%s（不参与 live 指标）\n\n' "$r_legacy"
-    printf '## Replay\n\n'
-    if [ "$rp_available" = "1" ]; then
-      printf -- '- 基线变更：%s（成功 %s）\n' "$rp_changes" "$rp_ok"
-      printf -- '- 基线 token_in：合计 %s，均值 %s\n' "$rp_total" "$rp_mean"
-      printf -- '- 分层覆盖率：%s（未分类 %s）\n' "$rp_cov" "$rp_unc"
-      printf -- '- fast：%s 条，成功 %s，token_in 均值 %s\n' "$rp_fast_c" "$rp_fast_ok" "$rp_fast_mean"
-      printf -- '- standard：%s 条，成功 %s，token_in 均值 %s\n' "$rp_standard_c" "$rp_standard_ok" "$rp_standard_mean"
-      printf -- '- strict：%s 条，成功 %s，token_in 均值 %s\n\n' "$rp_strict_c" "$rp_strict_ok" "$rp_strict_mean"
-    else
-      printf -- '- 不可用（%s）\n\n' "${rp_reason:-missing}"
-    fi
   fi
   return 0
 }

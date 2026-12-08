@@ -1,4 +1,5 @@
 {
+  "$schema": "./config.schema.json",
   "schemaVersion": "2.6.0",
   "runtime": {
     "minNodeVersion": "22.12.0",

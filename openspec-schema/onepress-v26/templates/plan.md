@@ -7,10 +7,9 @@
 > **Execution:** OpenSpec apply phase. Do not pause for a
 > subagent-driven/native choice; the apply artifact owns execution.
 >
-> Run `bash scripts/onepress-plan-lint.sh --change <change-dir>` after
-> writing this plan and fix every FAIL. The lint also checks sibling
-> `design.md` (ADR / Non-Goals / Risks) and `tasks.md` (exact file paths
-> + RED-GREEN-REFACTOR).
+> Keep every task independently testable with exact file paths and a
+> verification command. Sibling `design.md` must carry ADR / Non-Goals /
+> Risks, and `tasks.md` must keep RED-GREEN-REFACTOR checkboxes.
 
 **Goal:** <!-- One sentence -->
 

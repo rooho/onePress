@@ -2,7 +2,7 @@
 name: onepress-otest
 description: Use when running, triaging, or drafting defects from deployed-environment Otest checks. Triggers include /otest-init, /otest-run, /otest-triage, and /otest-defect.
 metadata:
-  onepress-version: "2.6.0"
+  onepress-version: "2.6.1"
 ---
 
 # onePress Otest

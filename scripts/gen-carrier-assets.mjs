@@ -61,7 +61,7 @@ export async function validateSSOT(packRoot) {
   const expectedCommands = COMMANDS.map(name => `otest-${name}.md`).sort();
   for (const carrier of CARRIERS) {
     let names = [];
-    try { names = (await readdir(join(carrier.base(root), 'commands'))).filter(name => /^otest-.*\.md$/.test(name)).sort(); } catch { /* projections may not be generated yet */ }
+    try { names = (await readdir(join(carrier.base(root), 'commands'))).sort(); } catch { /* projections may not be generated yet */ }
     if (names.length && names.join(',') !== expectedCommands.join(',')) errors.push(`extra or missing carrier projection: ${carrier.name}/commands (${names.join(', ')})`);
     if (!carrier.skill) continue;
     let skillNames = [];

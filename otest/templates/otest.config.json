@@ -33,7 +33,7 @@
     "lane2MaxCliSteps": 10,
     "lane3RequireExplicitFlag": true,
     "devtoolsMcpEnabled": false,
-    "devtoolsMcpVersion": "1.13.0",
+    "devtoolsMcpVersion": "1.15.0",
     "playwrightMcpVersion": "0.0.86",
     "devtoolsMcpFlags": ["--isolated", "--slim", "--javascriptEvaluation", "false", "--no-usage-statistics", "--no-performance-crux"],
     "playwrightMcpFlags": ["--isolated", "--block-service-workers", "--no-webmcp"],

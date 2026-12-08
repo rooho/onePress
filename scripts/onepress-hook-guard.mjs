@@ -230,7 +230,7 @@ function main(argv) {
       for (const error of result.errors) console.error(error);
       process.exit(1);
     }
-    console.log('hook-guard: five carrier configs OK');
+    console.log('hook-guard: four carrier configs OK');
     process.exit(0);
   }
 

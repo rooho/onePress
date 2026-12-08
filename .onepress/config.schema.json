@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://onepress.dev/schemas/onepress-config-2.6.json",
+  "title": "onePress project configuration",
+  "type": "object",
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "runtime": { "type": "object" },
+    "uiStack": { "type": "object" },
+    "readonlyGuard": { "type": "object" },
+    "execution": { "type": "object" },
+    "defectBridge": { "type": "object" }
+  },
+  "additionalProperties": true
+}

@@ -2,13 +2,10 @@
 
 > Generated at the end of the apply phase to mark code-implementation
 > complete and provide verify with the state it needs.
-> Overwritten on each apply iteration; the repair-round counter grows.
-> Cross-round history lives in `review-ledger.md` — this file only keeps
-> the current iteration plus a pointer.
+> Overwritten on each apply iteration; the iteration counter grows.
 
 **Change**: `<change-name>`
-**Iteration**: `1` (repair round, taken from `review-ledger.md`)
-**Ledger**: `review-ledger.md`
+**Iteration**: `1` (increment on every re-run)
 **Applied at**: `YYYY-MM-DD HH:mm`
 **Executor**: `subagent-driven-development` | `executing-plans` | `inline-2c`
 
@@ -58,9 +55,9 @@ was deleted and the task returned to RED.
 
 ## Root-Cause Log
 
-> Current iteration only. Append every diagnosis to `review-ledger.md`
-> (`Action: root-cause`); do not carry previous iterations here.
-> When the same `Fingerprint` appears a second time, mark the ledger row
+> Current iteration only. Record every diagnosis here under
+> `Action: root-cause`; do not carry previous iterations here.
+> When the same `Fingerprint` appears a second time, mark it
 > `Action: rewrite` with `FORCE-REWRITE`, rewrite the module, and add its
 > `## Boundary Matrix` instead of another local patch.
 
@@ -96,4 +93,4 @@ exit code: <0>
 
 ## Next step
 
-`<e.g., "Run the verify-report artifact" or "Re-run apply to address <issue>">`
+`<e.g., "Run the verify artifact" or "Re-run apply to address <issue>">`
