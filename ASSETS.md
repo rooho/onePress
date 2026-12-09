@@ -60,8 +60,8 @@ tooling 逻辑项共 **20** 项（`.ps1` 与同名 `.sh` 同计一项；磁盘�
 | 路径 | 说明 |
 |------|------|
 | `shared/commands/otest-*.md` | Otest 命令 SSOT，仅用于生成四载体投影 |
-| `ui/react/**` | React 四态参考样板，按需手工复制 |
-| `ui/vue/**` | Vue 四态参考样板，按需手工复制 |
+| `ui/react/**` | React 四态参考样板，含 `components.json` 与 OKLCH 全局 CSS，按需手工复制 |
+| `ui/vue/**` | Vue 四态参考样板，含 `components.json` 与 OKLCH 全局 CSS，按需手工复制 |
 
 ## project 层（Protect Local）
 

@@ -154,8 +154,8 @@ OpenSpec schema 共安装 **8 文件**（`onepress-v26/schema.yaml` + 7 个模�
 
 | 路径 | 用途 |
 |------|------|
-| `pack/ui/react/registry.json`、`app/page.tsx`、`components/status-card.tsx` | React 样板，含 Idle / Loading / Empty / Error 四态 |
-| `pack/ui/vue/registry.json`、`src/App.vue`、`src/components/StatusCard.vue` | Vue 样板，保留 Reka UI 语义命名说明 |
+| `pack/ui/react/`（`components.json`、`registry.json`、`app/globals.css`、`app/page.tsx`、`components/status-card.tsx`） | React 样板，CSS-first OKLCH 令牌与 Idle / Loading / Empty / Error 四态 |
+| `pack/ui/vue/`（`components.json`、`registry.json`、`src/style.css`、`src/App.vue`、`src/components/StatusCard.vue`） | Vue 样板，CSS-first OKLCH 令牌与 Reka UI 语义命名 |
 
 两份样板只用语义 Tailwind Token 与 OKLCH CSS 变量，图标按钮带 `aria-label`，表单控件带 label。安装器不会写入这些文件，需要时手工复制。
 

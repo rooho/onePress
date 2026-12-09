@@ -154,8 +154,8 @@ The OpenSpec schema installs **8 files** (`onepress-v26/schema.yaml` + 7 templat
 
 | Path | Purpose |
 |------|---------|
-| `pack/ui/react/registry.json`, `app/page.tsx`, `components/status-card.tsx` | React sample with Idle / Loading / Empty / Error states |
-| `pack/ui/vue/registry.json`, `src/App.vue`, `src/components/StatusCard.vue` | Vue sample with Reka UI-compatible semantics |
+| `pack/ui/react/` (`components.json`, `registry.json`, `app/globals.css`, `app/page.tsx`, `components/status-card.tsx`) | React sample with CSS-first OKLCH tokens and Idle / Loading / Empty / Error states |
+| `pack/ui/vue/` (`components.json`, `registry.json`, `src/style.css`, `src/App.vue`, `src/components/StatusCard.vue`) | Vue sample with CSS-first OKLCH tokens and Reka UI-compatible semantics |
 
 Both samples use only semantic Tailwind tokens, OKLCH CSS variables, accessible icon buttons and labelled form controls. They are copied manually; the installer does not write them.
 

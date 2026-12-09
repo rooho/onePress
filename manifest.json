@@ -10,13 +10,13 @@
     "templates": 7
   },
   "counts": {
-    "files": 84,
+    "files": 88,
     "tooling": 20,
     "layers": {
       "harness": 43,
       "tooling": 22,
       "installer": 9,
-      "not-installed": 10
+      "not-installed": 14
     }
   },
   "generated": [
@@ -138,9 +138,13 @@
       "shared/commands/otest-triage.md",
       "shared/commands/otest-defect.md",
       "ui/react/registry.json",
+      "ui/react/components.json",
+      "ui/react/app/globals.css",
       "ui/react/app/page.tsx",
       "ui/react/components/status-card.tsx",
       "ui/vue/registry.json",
+      "ui/vue/components.json",
+      "ui/vue/src/style.css",
       "ui/vue/src/App.vue",
       "ui/vue/src/components/StatusCard.vue"
     ]
@@ -220,9 +224,13 @@
     "scripts/onepress-skill-lint.mjs": "scripts/onepress-skill-lint.mjs",
     ".onepress/config.json": ".onepress/config.json",
     "ui/react/registry.json": "ui/react/registry.json",
+    "ui/react/components.json": "ui/react/components.json",
+    "ui/react/app/globals.css": "ui/react/app/globals.css",
     "ui/react/app/page.tsx": "ui/react/app/page.tsx",
     "ui/react/components/status-card.tsx": "ui/react/components/status-card.tsx",
     "ui/vue/registry.json": "ui/vue/registry.json",
+    "ui/vue/components.json": "ui/vue/components.json",
+    "ui/vue/src/style.css": "ui/vue/src/style.css",
     "ui/vue/src/App.vue": "ui/vue/src/App.vue",
     "ui/vue/src/components/StatusCard.vue": "ui/vue/src/components/StatusCard.vue",
     "cursor/hooks.json": "cursor/hooks.json",
