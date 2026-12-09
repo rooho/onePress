@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "2.5.1",
+  "schemaVersion": "2.6.0",
   "target": {
     "baseUrlEnv": "OTEST_BASE_URL",
     "environment": "staging",

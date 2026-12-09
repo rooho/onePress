@@ -24,7 +24,7 @@
 | `cursor/skills/onepress-otest/**`、`cursor/skills/onepress-ui-shadcn/**` | Cursor 回退投影 |
 | `opencode/opencode.json`、`opencode/agent/ux-architect.md`、`opencode/plugin/onepress-guard.ts` | OpenCode 配置与 Hook 适配 |
 | `qoder/settings.json`、`trae/hooks.json`、`cursor/hooks.json` | 三载体硬护栏配置 |
-| `openspec-schema/onepress-v26/**`（11 文件：`schema.yaml` + 10 模板） | 安装到 `openspec/schemas/onepress-v26/` |
+| `openspec-schema/onepress-v26/**`（8 文件：`schema.yaml` + 7 模板） | 安装到 `openspec/schemas/onepress-v26/` |
 
 ## tooling 层（全量覆盖）
 

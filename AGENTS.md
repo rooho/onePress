@@ -1,4 +1,4 @@
-# onePress Agent Guidelines (V2.6.0)
+# onePress Agent Guidelines (V2.6.1)
 
 > 本文件随发布包安装到目标仓库根目录，是目标仓库内所有 AI 载体共享的最高优先级工程约束。
 > `CLAUDE.md` 是 Claude Code 的投影入口，内容以本文件为准，不得覆盖本文件。

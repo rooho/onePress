@@ -284,7 +284,9 @@ detect_cursor_shared_skills() {
   if command -v cursor >/dev/null 2>&1 && cursor --help 2>&1 | grep -q '\.agents/skills'; then printf '1'; else printf '0'; fi
 }
 
-CURSOR_SHARED_SKILLS="$(detect_cursor_shared_skills)"
+# 延迟探测：未启用 Cursor 时不得调用 `cursor --help`。
+# WSL/Windows 宿主 CLI 的冷启动可达分钟级，会拖垮全量回归。
+CURSOR_SHARED_SKILLS="${ONEPRESS_CURSOR_SHARED_SKILLS:-}"
 
 copy_file() {
   local pack="$1"
@@ -1163,6 +1165,10 @@ info "目标仓库：$TARGET_ROOT"
 check_openspec_version
 
 resolve_harness "$HARNESS" "$TARGET_ROOT"
+if [ "$USE_CURSOR" = 1 ] && [ -z "$CURSOR_SHARED_SKILLS" ]; then
+  CURSOR_SHARED_SKILLS="$(detect_cursor_shared_skills)"
+fi
+[ -n "$CURSOR_SHARED_SKILLS" ] || CURSOR_SHARED_SKILLS=0
 SCOPE=""
 [ "$USE_QODER" = 1 ] && SCOPE="qoder"
 [ "$USE_OPENCODE" = 1 ] && SCOPE="${SCOPE:+$SCOPE+}opencode"

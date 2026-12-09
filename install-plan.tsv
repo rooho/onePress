@@ -32,14 +32,11 @@ harness:cursor	cursor/skills/onepress-ui-shadcn/references/tokens-and-a11y.md	.c
 harness:opencode	opencode/opencode.json	.opencode/opencode.json
 harness:all	openspec-schema/onepress-v26/schema.yaml	openspec/schemas/onepress-v26/schema.yaml
 harness:all	openspec-schema/onepress-v26/templates/apply.md	openspec/schemas/onepress-v26/templates/apply.md
-harness:all	openspec-schema/onepress-v26/templates/brainstorm.md	openspec/schemas/onepress-v26/templates/brainstorm.md
 harness:all	openspec-schema/onepress-v26/templates/design.md	openspec/schemas/onepress-v26/templates/design.md
-harness:all	openspec-schema/onepress-v26/templates/plan.md	openspec/schemas/onepress-v26/templates/plan.md
 harness:all	openspec-schema/onepress-v26/templates/proposal.md	openspec/schemas/onepress-v26/templates/proposal.md
 harness:all	openspec-schema/onepress-v26/templates/spec.md	openspec/schemas/onepress-v26/templates/spec.md
 harness:all	openspec-schema/onepress-v26/templates/tasks.md	openspec/schemas/onepress-v26/templates/tasks.md
 harness:all	openspec-schema/onepress-v26/templates/ui-spec.md	openspec/schemas/onepress-v26/templates/ui-spec.md
-harness:all	openspec-schema/onepress-v26/templates/verification.md	openspec/schemas/onepress-v26/templates/verification.md
 harness:all	openspec-schema/onepress-v26/templates/verify.md	openspec/schemas/onepress-v26/templates/verify.md
 harness:cursor	cursor/hooks.json	.cursor/hooks.json
 harness:opencode	opencode/plugin/onepress-guard.ts	.opencode/plugin/onepress-guard.ts

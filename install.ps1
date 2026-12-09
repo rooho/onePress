@@ -415,7 +415,11 @@ function Test-CursorSharedSkills {
     return $false
 }
 
-$script:CursorSharedSkills = Test-CursorSharedSkills
+# 延迟探测：未启用 Cursor 时不得调用 `cursor --help`（Windows 宿主 CLI 冷启动可能极慢）。
+$script:CursorSharedSkills = $null
+if ($env:ONEPRESS_CURSOR_SHARED_SKILLS) {
+    $script:CursorSharedSkills = ($env:ONEPRESS_CURSOR_SHARED_SKILLS -ne '0')
+}
 
 function Copy-PackFile {
     param(
@@ -1211,6 +1215,10 @@ Write-Info "目标仓库：$targetRoot"
 Check-OpenSpecVersion
 
 $harnessSet = Resolve-Harness -Choice $Harness -TargetRoot $targetRoot -AssumeYes:$Yes
+if ($harnessSet.cursor -and $null -eq $script:CursorSharedSkills) {
+    $script:CursorSharedSkills = Test-CursorSharedSkills
+}
+if ($null -eq $script:CursorSharedSkills) { $script:CursorSharedSkills = $false }
 $scope = (@('qoder', 'opencode', 'trae', 'cursor') | Where-Object { $harnessSet[$_] }) -join '+'
 Write-Ok "安装范围 harnesses：$scope"
 

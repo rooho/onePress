@@ -6,14 +6,14 @@
   "schema": {
     "name": "onepress-v26",
     "version": 1,
-    "schema_files": 11,
-    "templates": 10
+    "schema_files": 8,
+    "templates": 7
   },
   "counts": {
-    "files": 86,
+    "files": 83,
     "tooling": 19,
     "layers": {
-      "harness": 46,
+      "harness": 43,
       "tooling": 21,
       "installer": 9,
       "not-installed": 10
@@ -85,14 +85,11 @@
       "opencode/opencode.json",
       "openspec-schema/onepress-v26/schema.yaml",
       "openspec-schema/onepress-v26/templates/apply.md",
-      "openspec-schema/onepress-v26/templates/brainstorm.md",
       "openspec-schema/onepress-v26/templates/design.md",
-      "openspec-schema/onepress-v26/templates/plan.md",
       "openspec-schema/onepress-v26/templates/proposal.md",
       "openspec-schema/onepress-v26/templates/spec.md",
       "openspec-schema/onepress-v26/templates/tasks.md",
       "openspec-schema/onepress-v26/templates/ui-spec.md",
-      "openspec-schema/onepress-v26/templates/verification.md",
       "openspec-schema/onepress-v26/templates/verify.md",
       "cursor/hooks.json",
       "opencode/plugin/onepress-guard.ts",
@@ -206,14 +203,11 @@
     "opencode/opencode.json": "opencode/opencode.json",
     "openspec-schema/onepress-v26/schema.yaml": "openspec-schema/onepress-v26/schema.yaml",
     "openspec-schema/onepress-v26/templates/apply.md": "openspec-schema/onepress-v26/templates/apply.md",
-    "openspec-schema/onepress-v26/templates/brainstorm.md": "openspec-schema/onepress-v26/templates/brainstorm.md",
     "openspec-schema/onepress-v26/templates/design.md": "openspec-schema/onepress-v26/templates/design.md",
-    "openspec-schema/onepress-v26/templates/plan.md": "openspec-schema/onepress-v26/templates/plan.md",
     "openspec-schema/onepress-v26/templates/proposal.md": "openspec-schema/onepress-v26/templates/proposal.md",
     "openspec-schema/onepress-v26/templates/spec.md": "openspec-schema/onepress-v26/templates/spec.md",
     "openspec-schema/onepress-v26/templates/tasks.md": "openspec-schema/onepress-v26/templates/tasks.md",
     "openspec-schema/onepress-v26/templates/ui-spec.md": "openspec-schema/onepress-v26/templates/ui-spec.md",
-    "openspec-schema/onepress-v26/templates/verification.md": "openspec-schema/onepress-v26/templates/verification.md",
     "openspec-schema/onepress-v26/templates/verify.md": "openspec-schema/onepress-v26/templates/verify.md",
     "scripts/onepress-telemetry.ps1": "scripts/onepress-telemetry.ps1",
     "scripts/onepress-telemetry.sh": "scripts/onepress-telemetry.sh",
@@ -232,6 +226,6 @@
     "opencode/plugin/onepress-guard.ts": "opencode/plugin/onepress-guard.ts",
     "qoder/settings.json": "qoder/settings.json",
     "trae/hooks.json": "trae/hooks.json",
-    ".onepress/config.schema.json": "256644"
+    ".onepress/config.schema.json": ".onepress/config.schema.json"
   }
 }

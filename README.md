@@ -61,7 +61,7 @@ The installer detects the carriers present in the target repo and installs only 
 | `{cursor,trae,qoder,opencode}/commands/otest-*.md` | Four thin Otest command projections per carrier | harness | carrier selected |
 | `{cursor,trae,qoder,opencode}/hooks.json`, `settings.json`, `opencode.json` | Carrier hard-guard configuration | harness | carrier selected |
 | `cursor/skills/onepress-{otest,ui-shadcn}/` | Cursor skill projection (fallback when shared skills are not discoverable) | harness | Cursor selected |
-| `openspec/schemas/onepress-v26/` | `schema.yaml` + 10 templates (11 files: `schema.yaml` + templates) | harness | always |
+| `openspec/schemas/onepress-v26/` | `schema.yaml` + 7 templates (8 files: `schema.yaml` + templates) | harness | always |
 | `scripts/onepress-otest.{mjs,sh,ps1}` | Otest kernel and cross-platform thin wrappers | tooling | always |
 | `scripts/onepress-*.mjs`, `scripts/onepress-telemetry.*`, `scripts/sandbox-preflight.spec.ts` | UI lint, skill lint, hook guard, telemetry, L1 preflight | tooling | always |
 | `otest/templates/**` | Otest config, Playwright config, contracts and seed/smoke/a11y templates | tooling | always |
@@ -71,6 +71,8 @@ The installer detects the carriers present in the target repo and installs only 
 | `onePress.lock` | Version, install scope, managed files | harness | always |
 
 The full write plan is derived from `pack/install-plan.tsv`; `pack/manifest.json` is the single source of truth for counts. `install-plan.tsv` has one row per `layer<TAB>source<TAB>target`.
+
+> **2.6.x compatibility note**: `.onepress/config.json` is the governance/runtime contract (`schemaVersion` 2.6.0). Otest execution settings are still materialized by `otest init` into `.onepress/otest/otest.config.json` (also `schemaVersion` 2.6.0). Merging both into a single file is explicitly deferred to 2.7; until then both files ship and MUST stay version-aligned.
 
 ### Install scope is detected automatically
 
@@ -141,7 +143,7 @@ Tooling logical items: **19** (a `.ps1` shares an item with its `.sh`; 21 files 
 | `otest/templates/tests/otest/a11y/smoke.spec.ts` | Light/dark WCAG 2.2 AA spec |
 | `.onepress/config.json` | Unified runtime config |
 
-The OpenSpec schema installs **11 files** (`onepress-v26/schema.yaml` + 10 templates).
+The OpenSpec schema installs **8 files** (`onepress-v26/schema.yaml` + 7 templates).
 
 ---
 
@@ -214,7 +216,7 @@ onePress/                    # release pack root (generated from studio/pack/)
 ├── scripts/                # Pack-side tooling
 ├── otest/templates/        # Otest templates
 ├── .onepress/config.json   # Unified runtime config
-└── openspec-schema/onepress-v26/  # Schema installed into targets (11 files)
+└── openspec-schema/onepress-v26/  # Schema installed into targets (8 files)
 ```
 
 `blueprint/` and the studio's own `openspec/` workspace live in the **studio repo**, never in this release pack.

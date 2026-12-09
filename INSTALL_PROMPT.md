@@ -76,7 +76,7 @@
 | 模板源路径 | 目标路径 |
 |-----------|---------|
 | `AGENTS.md` / `CLAUDE.md` | 目标仓库根（`CLAUDE.md` 为投影，不得覆盖 `AGENTS.md`） |
-| `openspec-schema/onepress-v26/**`（11 文件） | `openspec/schemas/onepress-v26/`（`schema.yaml` + 10 模板） |
+| `openspec-schema/onepress-v26/**`（8 文件） | `openspec/schemas/onepress-v26/`（`schema.yaml` + 7 模板） |
 | `scripts/onepress-otest.mjs` / `.sh` / `.ps1` | Otest 零依赖内核与跨平台薄垫片 |
 | `scripts/gen-carrier-assets.mjs` | 四载体投影生成器 |
 | `scripts/onepress-telemetry.sh` / `.ps1` | 本地 JSONL 遥测与 Windows 对等写入 |
@@ -228,7 +228,7 @@ rules:
 ### 通用验收项
 
 - [ ] `AGENTS.md` 与 `CLAUDE.md` 存在且与模板包逐字节一致
-- [ ] `openspec/schemas/onepress-v26/schema.yaml` 与 `templates/` 10 个模板文件齐全（共 11 文件）
+- [ ] `openspec/schemas/onepress-v26/schema.yaml` 与 `templates/` 7 个模板文件齐全（共 8 文件）
 - [ ] `schema.yaml` 的工件序列为 proposal→design→specs→tasks→apply→verify（不含已退役的 `review` 工件）
 - [ ] `openspec/config.yaml` 存在且顶层 `schema:` 为 `onepress-v26`，顶层 `rules:` 含 `proposal` / `specs` / `design` / `tasks` 四组键
 - [ ] `scripts/onepress-telemetry.sh`、`scripts/onepress-telemetry.ps1`、`scripts/onepress-ui-lint.mjs`、`scripts/onepress-hook-guard.mjs`、`scripts/onepress-skill-lint.mjs`、`scripts/onepress-otest.mjs` / `.sh` / `.ps1` 与模板包逐字节一致

@@ -31,8 +31,9 @@ export class OtestError extends Error {
 async function exists(path) { try { await access(path); return true; } catch { return false; } }
 
 export function assertNode22(nodeVersion = process.versions.node) {
-  const major = Number(nodeVersion.split('.')[0]);
-  if (!Number.isFinite(major) || major < 22) throw new OtestError(`Node 22+ is required (got ${nodeVersion})`);
+  const [major, minor] = nodeVersion.split('.').map(Number);
+  const tooOld = !Number.isFinite(major) || major < 22 || (major === 22 && (!Number.isFinite(minor) || minor < 12));
+  if (tooOld) throw new OtestError(`Node >= 22.12.0 is required (got ${nodeVersion})`);
 }
 
 export function parseCli(argv) {
@@ -197,7 +198,7 @@ export async function loadConfig(root, explicitPath) {
   catch (error) { throw new OtestError(`cannot read config: ${error.message}`); }
   validateShape(config, CONFIG_SCHEMA);
   for (const key of ['target', 'readonlyGuard', 'execution', 'quarantine', 'lanes', 'defectBridge']) if (!config[key] || typeof config[key] !== 'object') throw new OtestError(`missing config section: ${key}`);
-  if (config.schemaVersion !== '2.5.1') throw new OtestError(`unsupported schemaVersion: ${config.schemaVersion}`);
+  if (config.schemaVersion !== '2.6.0') throw new OtestError(`unsupported schemaVersion: ${config.schemaVersion}`);
   if (!['staging', 'prod'].includes(config.target.environment)) throw new OtestError(`invalid target.environment: ${config.target.environment}`);
   if (config.defectBridge.mode !== 'draft-only') throw new OtestError('defectBridge.mode must be draft-only');
   if (config.defectBridge.forbidAssertionWeakening !== true) throw new OtestError('defectBridge.forbidAssertionWeakening must be true');

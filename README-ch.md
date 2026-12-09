@@ -61,7 +61,7 @@ onePress V2.6.1 面向"没有专职设计师、由程序员主导"的团队，�
 | `{cursor,trae,qoder,opencode}/commands/otest-*.md` | 每个载体四个 Otest 薄命令投影 | harness | 选中该载体 |
 | `{cursor,trae,qoder,opencode}/hooks.json`、`settings.json`、`opencode.json` | 载体硬护栏配置 | harness | 选中该载体 |
 | `cursor/skills/onepress-{otest,ui-shadcn}/` | Cursor 回退投影（共享技能不可发现时使用） | harness | 仅 Cursor |
-| `openspec/schemas/onepress-v26/` | `schema.yaml` + 10 个模板（11 文件：`schema.yaml` + 模板） | harness | 始终 |
+| `openspec/schemas/onepress-v26/` | `schema.yaml` + 7 个模板（8 文件：`schema.yaml` + 模板） | harness | 始终 |
 | `scripts/onepress-otest.{mjs,sh,ps1}` | Otest 内核与跨平台薄垫片 | tooling | 始终 |
 | `scripts/onepress-*.mjs`、`scripts/onepress-telemetry.*`、`scripts/sandbox-preflight.spec.ts` | UI lint、技能 lint、Hook guard、遥测、L1 预检 | tooling | 始终 |
 | `otest/templates/**` | Otest 配置、Playwright 配置、契约与 seed/smoke/a11y 模板 | tooling | 始终 |
@@ -71,6 +71,8 @@ onePress V2.6.1 面向"没有专职设计师、由程序员主导"的团队，�
 | `onePress.lock` | 版本、安装范围与受管文件清单 | harness | 始终 |
 
 完整写入计划由 `pack/install-plan.tsv` 派生；`pack/manifest.json` 是件数的唯一真相源。TSV 每行固定为 `layer<TAB>source<TAB>target`。
+
+> **2.6.x 兼容说明**：`.onepress/config.json` 是治理/运行时契约（`schemaVersion` 2.6.0）；Otest 执行配置仍由 `otest init` 落到 `.onepress/otest/otest.config.json`（同为 `schemaVersion` 2.6.0）。合并为单文件明确推迟到 2.7，在此之前两份文件同时发布且版本 MUST 保持一致。
 
 ### 安装范围自动判定
 
@@ -141,7 +143,7 @@ tooling 逻辑项共 **19** 项（`.ps1` 与同名 `.sh` 同计一项；磁盘�
 | `otest/templates/tests/otest/a11y/smoke.spec.ts` | 亮/暗双模 WCAG 2.2 AA 规范 |
 | `.onepress/config.json` | 统一运行时配置 |
 
-OpenSpec schema 共安装 **11 文件**（`onepress-v26/schema.yaml` + 10 个模板）。
+OpenSpec schema 共安装 **8 文件**（`onepress-v26/schema.yaml` + 7 个模板）。
 
 ---
 
@@ -214,7 +216,7 @@ onePress/                    # 发布包根目录（由 studio/pack/ 生成）
 ├── scripts/                # 发布包侧 tooling
 ├── otest/templates/        # Otest 模板
 ├── .onepress/config.json   # 统一运行时配置
-└── openspec-schema/onepress-v26/  # 分发到目标仓库的 schema（11 文件）
+└── openspec-schema/onepress-v26/  # 分发到目标仓库的 schema（8 文件）
 ```
 
 `blueprint/` 与本方案自己的 `openspec/` 工作区位于**开发仓**，永不进入发布包。
