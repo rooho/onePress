@@ -79,7 +79,7 @@
 | `openspec-schema/onepress-v26/**`（8 文件） | `openspec/schemas/onepress-v26/`（`schema.yaml` + 7 模板） |
 | `scripts/onepress-otest.mjs` / `.sh` / `.ps1` | Otest 零依赖内核与跨平台薄垫片 |
 | `scripts/gen-carrier-assets.mjs` | 四载体投影生成器 |
-| `scripts/onepress-telemetry.sh` / `.ps1` | 本地 JSONL 遥测与 Windows 对等写入 |
+| `scripts/onepress-telemetry.mjs` / `.sh` / `.ps1` | 本地 JSONL 遥测内核与参数透传垫片 |
 | `scripts/onepress-ui-lint.mjs` | UI Token 与静态无障碍检查 |
 | `scripts/onepress-hook-guard.mjs` | 四载体统一硬护栏 |
 | `scripts/onepress-skill-lint.mjs` | `SKILL.md` 体积红线 |
@@ -199,6 +199,7 @@ rules:
     ".qoder/commands/otest-triage.md",
     ".qoder/commands/otest-defect.md",
     "scripts/onepress-otest.mjs",
+    "scripts/onepress-telemetry.mjs",
     "scripts/onepress-telemetry.sh",
     "scripts/onepress-ui-lint.mjs"
   ]
@@ -231,7 +232,7 @@ rules:
 - [ ] `openspec/schemas/onepress-v26/schema.yaml` 与 `templates/` 7 个模板文件齐全（共 8 文件）
 - [ ] `schema.yaml` 的工件序列为 proposal→design→specs→tasks→apply→verify（不含已退役的 `review` 工件）
 - [ ] `openspec/config.yaml` 存在且顶层 `schema:` 为 `onepress-v26`，顶层 `rules:` 含 `proposal` / `specs` / `design` / `tasks` 四组键
-- [ ] `scripts/onepress-telemetry.sh`、`scripts/onepress-telemetry.ps1`、`scripts/onepress-ui-lint.mjs`、`scripts/onepress-hook-guard.mjs`、`scripts/onepress-skill-lint.mjs`、`scripts/onepress-otest.mjs` / `.sh` / `.ps1` 与模板包逐字节一致
+- [ ] `scripts/onepress-telemetry.mjs`、`scripts/onepress-telemetry.sh`、`scripts/onepress-telemetry.ps1`、`scripts/onepress-ui-lint.mjs`、`scripts/onepress-hook-guard.mjs`、`scripts/onepress-skill-lint.mjs`、`scripts/onepress-otest.mjs` / `.sh` / `.ps1` 与模板包逐字节一致
 - [ ] `.onepress/config.json` 存在且为合法 JSON
 - [ ] `bash -n scripts/onepress-telemetry.sh` 与 `bash -n scripts/onepress-otest.sh` 均返回 0
 

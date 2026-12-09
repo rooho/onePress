@@ -59,6 +59,7 @@ tooling	scripts/onepress-otest.mjs	scripts/onepress-otest.mjs
 tooling	scripts/onepress-otest.ps1	scripts/onepress-otest.ps1
 tooling	scripts/onepress-otest.sh	scripts/onepress-otest.sh
 tooling	scripts/onepress-skill-lint.mjs	scripts/onepress-skill-lint.mjs
+tooling	scripts/onepress-telemetry.mjs	scripts/onepress-telemetry.mjs
 tooling	scripts/onepress-telemetry.ps1	scripts/onepress-telemetry.ps1
 tooling	scripts/onepress-telemetry.sh	scripts/onepress-telemetry.sh
 tooling	scripts/onepress-ui-lint.mjs	scripts/onepress-ui-lint.mjs

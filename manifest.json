@@ -10,11 +10,11 @@
     "templates": 7
   },
   "counts": {
-    "files": 83,
-    "tooling": 19,
+    "files": 84,
+    "tooling": 20,
     "layers": {
       "harness": 43,
-      "tooling": 21,
+      "tooling": 22,
       "installer": 9,
       "not-installed": 10
     }
@@ -114,6 +114,7 @@
       "scripts/onepress-otest.ps1",
       "scripts/onepress-otest.sh",
       "scripts/onepress-skill-lint.mjs",
+      "scripts/onepress-telemetry.mjs",
       "scripts/onepress-telemetry.ps1",
       "scripts/onepress-telemetry.sh",
       "scripts/onepress-ui-lint.mjs",
@@ -209,6 +210,7 @@
     "openspec-schema/onepress-v26/templates/tasks.md": "openspec-schema/onepress-v26/templates/tasks.md",
     "openspec-schema/onepress-v26/templates/ui-spec.md": "openspec-schema/onepress-v26/templates/ui-spec.md",
     "openspec-schema/onepress-v26/templates/verify.md": "openspec-schema/onepress-v26/templates/verify.md",
+    "scripts/onepress-telemetry.mjs": "scripts/onepress-telemetry.mjs",
     "scripts/onepress-telemetry.ps1": "scripts/onepress-telemetry.ps1",
     "scripts/onepress-telemetry.sh": "scripts/onepress-telemetry.sh",
     "scripts/sandbox-preflight.spec.ts": "scripts/sandbox-preflight.spec.ts",

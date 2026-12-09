@@ -118,7 +118,7 @@ Change artifacts live only under `openspec/changes/<id>/`. Never write planning 
 
 ## 4. Tooling inventory
 
-Tooling logical items: **19** (a `.ps1` shares an item with its `.sh`; 21 files on disk). `manifest.json` → `counts.tooling` is the single source of truth.
+Tooling logical items: **20** (a `.ps1` shares an item with its `.sh`; 22 files on disk). `manifest.json` → `counts.tooling` is the single source of truth.
 
 | Item | Purpose |
 |------|---------|
@@ -129,8 +129,9 @@ Tooling logical items: **19** (a `.ps1` shares an item with its `.sh`; 21 files 
 | `scripts/onepress-ui-lint.mjs` | Semantic-token and static a11y lint |
 | `scripts/onepress-hook-guard.mjs` | Four-carrier hard guard; exit 2 on red lines |
 | `scripts/onepress-skill-lint.mjs` | `SKILL.md` size floor (< 20,000 bytes, < 500 lines) |
-| `scripts/onepress-telemetry.sh` | Local JSONL telemetry |
-| `scripts/onepress-telemetry.ps1` | Windows peer writer with spool fallback |
+| `scripts/onepress-telemetry.mjs` | Local JSONL telemetry core |
+| `scripts/onepress-telemetry.sh` | POSIX parameter-forwarding shim |
+| `scripts/onepress-telemetry.ps1` | Windows parameter-forwarding shim |
 | `scripts/sandbox-preflight.spec.ts` | Optional L1 preflight |
 | `otest/templates/otest.config.json` | Otest runtime config |
 | `otest/templates/gitignore` | Otest gitignore fragment |

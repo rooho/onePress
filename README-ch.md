@@ -118,7 +118,7 @@ onePress V2.6.1 只支持**四个**载体。`CLAUDE.md` 是 Claude Code 的投�
 
 ## 四、tooling 清单
 
-tooling 逻辑项共 **19** 项（`.ps1` 与同名 `.sh` 同计一项；磁盘上共 21 个文件）。件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。
+tooling 逻辑项共 **20** 项（`.ps1` 与同名 `.sh` 同计一项；磁盘上共 22 个文件）。件数以 `manifest.json` 的 `counts.tooling` 为唯一真相源。
 
 | 项 | 用途 |
 |----|------|
@@ -129,8 +129,9 @@ tooling 逻辑项共 **19** 项（`.ps1` 与同名 `.sh` 同计一项；磁盘�
 | `scripts/onepress-ui-lint.mjs` | 语义 Token 与静态无障碍检查 |
 | `scripts/onepress-hook-guard.mjs` | 四载体统一硬护栏，命中红线退出码 2 |
 | `scripts/onepress-skill-lint.mjs` | `SKILL.md` 体积红线（< 20,000 字节、< 500 行） |
-| `scripts/onepress-telemetry.sh` | 本地 JSONL 遥测 |
-| `scripts/onepress-telemetry.ps1` | Windows 对等写入，锁冲突降级 spool |
+| `scripts/onepress-telemetry.mjs` | 本地 JSONL 遥测内核 |
+| `scripts/onepress-telemetry.sh` | POSIX 参数透传垫片 |
+| `scripts/onepress-telemetry.ps1` | Windows 参数透传垫片 |
 | `scripts/sandbox-preflight.spec.ts` | 可选 L1 预检 |
 | `otest/templates/otest.config.json` | Otest 运行时配置 |
 | `otest/templates/gitignore` | Otest gitignore 片段 |
