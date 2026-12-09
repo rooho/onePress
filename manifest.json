@@ -27,6 +27,7 @@
       "verify-manifest.sh",
       "verify-carriers.sh",
       "verify-telemetry.sh",
+      "verify-legacy-retirement.sh",
       "verify-installer-config.sh",
       "verify-cursor.sh",
       "verify-trae.sh",
