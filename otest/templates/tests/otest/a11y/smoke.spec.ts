@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures';
 import AxeBuilder from '@axe-core/playwright';
+import { applyColorScheme } from '../../scripts/onepress-otest.mjs';
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`a11y ${colorScheme} @otest`, async ({ page }, testInfo) => {
@@ -8,12 +9,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
 
+    // 显式应用相反主题与目标主题，比较可计算样式签名；仅模拟媒体查询无法覆盖
+    // 使用 .dark class 或 data-theme 的主题实现。
+    const opposite = colorScheme === 'dark' ? 'light' : 'dark';
+    const oppositeSignature = await applyColorScheme(page, opposite);
+    const appliedSignature = await applyColorScheme(page, colorScheme);
+
     // The emulated scheme must actually reach the page, otherwise the dark run
     // would silently re-test the light theme.
     const effectiveScheme = await page.evaluate(() =>
       window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
     );
     expect(effectiveScheme, `prefers-color-scheme should be ${colorScheme}`).toBe(colorScheme);
+    expect(
+      appliedSignature,
+      `theme did not change for ${colorScheme}; check .dark class / data-theme / prefers-color-scheme wiring`,
+    ).not.toBe(oppositeSignature);
 
     const tags = config.standard === 'wcag22aa'
       ? ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']

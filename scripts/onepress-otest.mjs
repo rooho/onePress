@@ -78,6 +78,32 @@ export function resolveReporterPlan(config = {}) {
 // 内置独占锁：仅当没有任何其他测试运行时执行，用于重置全局设置 / 重启测试服务。
 export function exclusiveTestDetails() { return { lock: EXCLUSIVE_LOCK }; }
 
+// 同时驱动媒体查询、.dark class 与 data-theme，并返回可计算样式签名，用于证明主题真实切换。
+export async function applyColorScheme(page, scheme) {
+  if (!['light', 'dark'].includes(scheme)) throw new OtestError('invalid color scheme');
+  await page.emulateMedia({ colorScheme: scheme });
+  return page.evaluate((target) => {
+    const root = document.documentElement;
+    if (!document.getElementById('__otest-theme-freeze')) {
+      const freeze = document.createElement('style');
+      freeze.id = '__otest-theme-freeze';
+      freeze.textContent = '*{transition:none!important;animation:none!important}';
+      document.head.appendChild(freeze);
+    }
+    root.classList.toggle('dark', target === 'dark');
+    root.dataset.theme = target;
+    root.style.colorScheme = target;
+    const rootStyle = getComputedStyle(root);
+    const bodyStyle = document.body ? getComputedStyle(document.body) : null;
+    return [
+      rootStyle.getPropertyValue('--background').trim(),
+      rootStyle.getPropertyValue('--foreground').trim(),
+      bodyStyle ? bodyStyle.backgroundColor : '',
+      bodyStyle ? bodyStyle.color : ''
+    ].join('|');
+  }, scheme);
+}
+
 export function buildPlaywrightArgs({ root, config, isolated = [] }) {
   const plan = resolveReporterPlan(config);
   // 使用 --add-reporter 而非 --reporter：后者会替换配置文件中的全量 CTRF reporter。
