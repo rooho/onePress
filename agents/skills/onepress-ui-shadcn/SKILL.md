@@ -15,7 +15,7 @@ UI work follows a fixed contract: Tailwind CSS v4 CSS-first tokens, shadcn/ui v4
 - **Component source** → query the project first with `shadcn info`, `shadcn docs`, or `shadcn add --dry-run --diff`; do not guess component APIs.
 - **Reusable blocks** → distribute through `registry.json`, then run `shadcn build` and `registry validate`.
 - **Vue / Nuxt** → `shadcn-vue` + Reka UI with the same Tailwind v4 tokens and registry pattern.
-- **AI clients** → Cursor / OpenCode use `shadcn mcp init --client <client>`; Trae / Qoder consume the generated MCP JSON template.
+- **AI clients** → Cursor / OpenCode use `shadcn mcp init --client <client>`; Trae / Qoder merge `references/trae-mcp.json` or `references/qoder-mcp.json` into the client MCP config (pinned `shadcn@4.23.0`, review before enabling).
 
 ## Hard rules
 

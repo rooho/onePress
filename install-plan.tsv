@@ -7,6 +7,8 @@ harness:all	agents/skills/onepress-otest/references/lane2-trace-cli-playbook.md	
 harness:all	agents/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md	.agents/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md
 harness:all	agents/skills/onepress-ui-shadcn/SKILL.md	.agents/skills/onepress-ui-shadcn/SKILL.md
 harness:all	agents/skills/onepress-ui-shadcn/references/tokens-and-a11y.md	.agents/skills/onepress-ui-shadcn/references/tokens-and-a11y.md
+harness:all	agents/skills/onepress-ui-shadcn/references/trae-mcp.json	.agents/skills/onepress-ui-shadcn/references/trae-mcp.json
+harness:all	agents/skills/onepress-ui-shadcn/references/qoder-mcp.json	.agents/skills/onepress-ui-shadcn/references/qoder-mcp.json
 harness:qoder	qoder/commands/otest-init.md	.qoder/commands/otest-init.md
 harness:qoder	qoder/commands/otest-run.md	.qoder/commands/otest-run.md
 harness:qoder	qoder/commands/otest-triage.md	.qoder/commands/otest-triage.md
@@ -29,6 +31,8 @@ harness:cursor	cursor/skills/onepress-otest/references/lane2-trace-cli-playbook.
 harness:cursor	cursor/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md	.cursor/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md
 harness:cursor	cursor/skills/onepress-ui-shadcn/SKILL.md	.cursor/skills/onepress-ui-shadcn/SKILL.md
 harness:cursor	cursor/skills/onepress-ui-shadcn/references/tokens-and-a11y.md	.cursor/skills/onepress-ui-shadcn/references/tokens-and-a11y.md
+harness:cursor	cursor/skills/onepress-ui-shadcn/references/trae-mcp.json	.cursor/skills/onepress-ui-shadcn/references/trae-mcp.json
+harness:cursor	cursor/skills/onepress-ui-shadcn/references/qoder-mcp.json	.cursor/skills/onepress-ui-shadcn/references/qoder-mcp.json
 harness:opencode	opencode/opencode.json	.opencode/opencode.json
 harness:all	openspec-schema/onepress-v26/schema.yaml	openspec/schemas/onepress-v26/schema.yaml
 harness:all	openspec-schema/onepress-v26/templates/apply.md	openspec/schemas/onepress-v26/templates/apply.md

@@ -10,10 +10,10 @@
     "templates": 7
   },
   "counts": {
-    "files": 88,
+    "files": 92,
     "tooling": 20,
     "layers": {
-      "harness": 43,
+      "harness": 47,
       "tooling": 22,
       "installer": 9,
       "not-installed": 14
@@ -61,6 +61,8 @@
       "agents/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md",
       "agents/skills/onepress-ui-shadcn/SKILL.md",
       "agents/skills/onepress-ui-shadcn/references/tokens-and-a11y.md",
+      "agents/skills/onepress-ui-shadcn/references/trae-mcp.json",
+      "agents/skills/onepress-ui-shadcn/references/qoder-mcp.json",
       "qoder/commands/otest-init.md",
       "qoder/commands/otest-run.md",
       "qoder/commands/otest-triage.md",
@@ -83,6 +85,8 @@
       "cursor/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md",
       "cursor/skills/onepress-ui-shadcn/SKILL.md",
       "cursor/skills/onepress-ui-shadcn/references/tokens-and-a11y.md",
+      "cursor/skills/onepress-ui-shadcn/references/trae-mcp.json",
+      "cursor/skills/onepress-ui-shadcn/references/qoder-mcp.json",
       "opencode/opencode.json",
       "openspec-schema/onepress-v26/schema.yaml",
       "openspec-schema/onepress-v26/templates/apply.md",
@@ -158,6 +162,8 @@
     "agents/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md": "agents/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md",
     "agents/skills/onepress-ui-shadcn/SKILL.md": "agents/skills/onepress-ui-shadcn/SKILL.md",
     "agents/skills/onepress-ui-shadcn/references/tokens-and-a11y.md": "agents/skills/onepress-ui-shadcn/references/tokens-and-a11y.md",
+    "agents/skills/onepress-ui-shadcn/references/trae-mcp.json": "agents/skills/onepress-ui-shadcn/references/trae-mcp.json",
+    "agents/skills/onepress-ui-shadcn/references/qoder-mcp.json": "agents/skills/onepress-ui-shadcn/references/qoder-mcp.json",
     "shared/commands/otest-init.md": "shared/commands/otest-init.md",
     "shared/commands/otest-run.md": "shared/commands/otest-run.md",
     "shared/commands/otest-triage.md": "shared/commands/otest-triage.md",
@@ -184,6 +190,8 @@
     "cursor/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md": "cursor/skills/onepress-otest/references/lane3-mcp-security-and-webmcp.md",
     "cursor/skills/onepress-ui-shadcn/SKILL.md": "cursor/skills/onepress-ui-shadcn/SKILL.md",
     "cursor/skills/onepress-ui-shadcn/references/tokens-and-a11y.md": "cursor/skills/onepress-ui-shadcn/references/tokens-and-a11y.md",
+    "cursor/skills/onepress-ui-shadcn/references/trae-mcp.json": "cursor/skills/onepress-ui-shadcn/references/trae-mcp.json",
+    "cursor/skills/onepress-ui-shadcn/references/qoder-mcp.json": "cursor/skills/onepress-ui-shadcn/references/qoder-mcp.json",
     "scripts/onepress-otest.mjs": "scripts/onepress-otest.mjs",
     "scripts/onepress-otest.sh": "scripts/onepress-otest.sh",
     "scripts/onepress-otest.ps1": "scripts/onepress-otest.ps1",
