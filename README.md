@@ -2,7 +2,7 @@
 
 > An OpenSpec × Superpowers × Tailwind/shadcn bridge toolkit — install a **complete frontend workflow** into any repository with a single prompt.
 
-onePress V2.6.1 targets teams with **no dedicated designer**, where developers drive the work. It delivers four things:
+onePress V2.6.2 targets teams with **no dedicated designer**, where developers drive the work. It delivers four things:
 
 1. **A spec-driven workflow** — OpenSpec 2.x owns *what to build and when*; Superpowers owns *how to write the code correctly*; onePress owns *how it looks and the quality floor*.
 2. **A deterministic quality chain** — four Otest commands (`/otest-init`, `/otest-run`, `/otest-triage`, `/otest-defect`) backed by a zero-dependency Node 22+ kernel, plus the `onepress-ui-shadcn` token and a11y baseline.
@@ -91,7 +91,7 @@ The unselected carrier gets no directory created and no files written. `onePress
 
 ## 2. Four carriers, one projection
 
-onePress V2.6.1 ships **four** carriers. `CLAUDE.md` is a Claude Code projection entry, not a separate carrier.
+onePress V2.6.2 ships **four** carriers. `CLAUDE.md` is a Claude Code projection entry, not a separate carrier.
 
 | Carrier | Directory | Commands |
 |---------|-----------|----------|

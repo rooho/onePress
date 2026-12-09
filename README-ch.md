@@ -2,7 +2,7 @@
 
 > OpenSpec × Superpowers × Tailwind/shadcn 的桥接方案包——用一段提示词把**整套前端工程流程**装进任意仓库。
 
-onePress V2.6.1 面向"没有专职设计师、由程序员主导"的团队，交付四件事：
+onePress V2.6.2 面向"没有专职设计师、由程序员主导"的团队，交付四件事：
 
 1. **规范驱动的工作流**：OpenSpec 2.x 负责*做什么、何时做*，Superpowers 负责*怎么把代码写对*，onePress 负责*长什么样与质量底线*。
 2. **确定性质量链**：四个 Otest 入口（`/otest-init`、`/otest-run`、`/otest-triage`、`/otest-defect`）由零依赖 Node 22+ 内核驱动，并配套 `onepress-ui-shadcn` 的 Token 与无障碍基线。
@@ -91,7 +91,7 @@ onePress V2.6.1 面向"没有专职设计师、由程序员主导"的团队，�
 
 ## 二、四载体，一份投影
 
-onePress V2.6.1 只支持**四个**载体。`CLAUDE.md` 是 Claude Code 的投影入口，不是独立载体。
+onePress V2.6.2 只支持**四个**载体。`CLAUDE.md` 是 Claude Code 的投影入口，不是独立载体。
 
 | 载体 | 目录 | 命令 |
 |------|------|------|

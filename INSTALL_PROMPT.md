@@ -1,6 +1,6 @@
 # onePress 安装提示词（INSTALL_PROMPT.md）
 
-> 本文件是 onePress V2.6.1 的 AI 侧安装入口。**首选 `install.ps1` / `install.sh`（一条命令完成同样的五段）；在没有脚本执行能力时，才把本文件完整内容交给任意具备文件读写能力的大模型。**
+> 本文件是 onePress V2.6.2 的 AI 侧安装入口。**首选 `install.ps1` / `install.sh`（一条命令完成同样的五段）；在没有脚本执行能力时，才把本文件完整内容交给任意具备文件读写能力的大模型。**
 >
 > **平台前提**：本版本要求 **OpenSpec >= 2.0.0**（skills 交付形态）。1.x 环境请改用 onePress v1.1.0。Otest 运行时要求 Node.js 22.12+，隔离重试验收要求 Playwright 1.65+。
 
@@ -178,7 +178,7 @@ rules:
 
 ```json
 {
-  "version": "2.6.1",
+  "version": "2.6.2",
   "installedAt": "2026-12-08T00:00:00Z",
   "harnesses": {
     "qoder": true,

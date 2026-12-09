@@ -1,4 +1,4 @@
-# CLAUDE.md — onePress V2.6.1
+# CLAUDE.md — onePress V2.6.2
 
 本文件是 Claude Code 的投影入口，内容以 `AGENTS.md` 为准。Claude Code 不是独立载体，不额外维护一套流程。
 

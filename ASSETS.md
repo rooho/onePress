@@ -1,6 +1,6 @@
 # onePress 资产清单（ASSETS.md）
 
-> 本清单是发布包（SSOT）的归属声明，安装时按此执行覆盖策略。件数以 `manifest.json` 为准。当前版本：2.6.1。
+> 本清单是发布包（SSOT）的归属声明，安装时按此执行覆盖策略。件数以 `manifest.json` 为准。当前版本：2.6.2。
 
 ## installer / docs 层（不写入目标仓库）
 
